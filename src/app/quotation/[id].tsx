@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { View } from 'react-native';
-import { getCompany } from '@/api/company';
 import { getGuide } from '@/api/guide';
 import { acceptQuotation, getQuotation } from '@/api/quotations';
 import { Button } from '@/components/Button';
@@ -15,7 +14,6 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { fullDay, rupees } from '@/format';
-import { quotationPage } from '@/quotationPdf';
 import { sharePdf } from '@/sharePdf';
 import { colors, space } from '@/theme';
 import { useLoad } from '@/useLoad';
@@ -25,12 +23,12 @@ const words = text.quotation;
 
 export default function QuotationPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getQuotation(id), getCompany(), getGuide().catch(() => undefined)]), [id]));
+  const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getQuotation(id), getGuide().catch(() => undefined)]), [id]));
   const sharing = useSave();
   const saving = useSave();
   if (!data || failed) return <Loading failed={failed} retry={load} />;
 
-  const [one, company, guide] = data;
+  const [one, guide] = data;
   const waits = one.status === 'Generated' || one.status === 'Sent'; // for the customer's answer
   const needsProject = one.status === 'Accepted' && guide?.readyForProject.some(({ quotationId }) => quotationId === id);
   const openProject = () => router.push(`/new-project?quotation=${id}`);
@@ -48,7 +46,7 @@ export default function QuotationPage() {
                 {problem}
               </Text>
             )}
-            <Button title={words.share} kind={needsProject ? 'outline' : 'main'} busy={sharing.busy} onPress={() => sharing.run(() => sharePdf(quotationPage(one, company), `${text.pdf.title} ${one.number}`), sharing.stop, words.shareFailed)} />
+            <Button title={words.share} kind={needsProject ? 'outline' : 'main'} busy={sharing.busy} onPress={() => sharing.run(() => sharePdf('quotations', id, `${words.title} ${one.number}`), sharing.stop, words.shareFailed)} />
             {waits && <Button title={words.yes} kind="outline" busy={saving.busy} onPress={() => saving.run(() => acceptQuotation(id).then(load), () => (saving.stop(), openProject()))} />}
             {needsProject && <Button title={words.project} onPress={openProject} />}
           </View>
@@ -68,7 +66,7 @@ export default function QuotationPage() {
       <Facts
         facts={[
           ...one.charges.map((charge): [string, string] => [charge.name, rupees(charge.amount)]),
-          ...(one.discount ? [[text.pdf.discount, `-${rupees(one.discount)}`] as [string, string]] : []),
+          ...(one.discount ? [[words.discount, `-${rupees(one.discount)}`] as [string, string]] : []),
           ...(one.tax ? [[one.taxName, rupees(one.tax)] as [string, string]] : []),
           [text.newQuotation.total, rupees(one.amount)],
           ...(one.validUntil ? [[words.valid, fullDay(one.validUntil)] as [string, string]] : []),

@@ -62,6 +62,9 @@ type FullRow = Row & {
 const inOrder = <T extends Ordered>(rows: T[] | null) => [...(rows ?? [])].sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
 const words = (rows: (Ordered & { description: string })[] | null) => inOrder(rows).map((one) => one.description).filter(Boolean);
 
+// Some taxes are named with their rate already: "GST 18%"
+const taxName = (name: string | null, rate: number) => `${(name ?? '').replace(/\s*[@(]?\s*\d+(\.\d+)?\s*%\s*\)?\s*$/, '') || 'GST'} ${rate}%`;
+
 // GET /api/quotations/{id}. Made here or on the website, so it reads everything the website can add.
 export async function getQuotation(id: string): Promise<FullQuotation> {
   const { quotation: one } = await get<{ quotation: FullRow }>(`/quotations/${id}`);
@@ -77,7 +80,7 @@ export async function getQuotation(id: string): Promise<FullQuotation> {
     subtotal: Number(one.subtotal),
     charges: (one.additional_charge_items ?? []).map((charge) => ({ name: charge.description, amount: Number(charge.amount) })),
     discount: Number(one.discount_amount),
-    taxName: one.tax_applicable ? `${one.tax_name || 'GST'} ${Number(one.tax_percentage)}%` : '',
+    taxName: one.tax_applicable ? taxName(one.tax_name, Number(one.tax_percentage)) : '',
     tax: Number(one.tax_amount),
     parts: inOrder(one.payment_schedules).map((part) => ({ name: part.stage_name, percent: Number(part.percentage ?? 0), amount: Number(part.amount ?? (total * Number(part.percentage ?? 0)) / 100) })),
     specifications: inOrder(one.document_specifications).map((row) => [row.specification_type, row.description].filter(Boolean).join(': ')).filter(Boolean),

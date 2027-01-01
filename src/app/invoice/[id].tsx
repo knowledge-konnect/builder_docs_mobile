@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { View } from 'react-native';
-import { getCompany } from '@/api/company';
 import { getInvoice } from '@/api/invoices';
 import { Button } from '@/components/Button';
 import { Facts } from '@/components/Facts';
@@ -14,7 +13,6 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { fullDay, rupees } from '@/format';
-import { invoicePage } from '@/invoicePdf';
 import { sharePdf } from '@/sharePdf';
 import { colors, space } from '@/theme';
 import { useLoad } from '@/useLoad';
@@ -24,10 +22,9 @@ const words = text.invoice;
 
 export default function InvoicePage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getInvoice(id), getCompany()]), [id]));
+  const { data: one, failed, load, pull } = useLoad(useCallback(() => getInvoice(id), [id]));
   const sharing = useSave();
-  if (!data || failed) return <Loading failed={failed} retry={load} title={words.title} />;
-  const [one, company] = data;
+  if (!one || failed) return <Loading failed={failed} retry={load} title={words.title} />;
   const real = one.state !== 'draft' && one.state !== 'cancelled';
   return (
     <Screen
@@ -41,7 +38,7 @@ export default function InvoicePage() {
                 {sharing.problem}
               </Text>
             )}
-            <Button title={text.quotation.share} busy={sharing.busy} onPress={() => sharing.run(() => sharePdf(invoicePage(one, company), `${words.title} ${one.number}`), sharing.stop, text.quotation.shareFailed)} />
+            <Button title={text.quotation.share} busy={sharing.busy} onPress={() => sharing.run(() => sharePdf('invoices', id, `${words.title} ${one.number}`), sharing.stop, text.quotation.shareFailed)} />
             {one.left > 0 && <Button title={text.projectPage.addPayment} kind="outline" onPress={() => router.push(`/payment?from=${one.projectId || one.customerId}`)} />}
           </View>
         )

@@ -1,0 +1,113 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { type Due, getToPay } from '@/api/money';
+import { getCustomerIds, getPerson, type PersonType } from '@/api/people';
+import { getProjects, type Project } from '@/api/projects';
+import { Button } from '@/components/Button';
+import { Facts } from '@/components/Facts';
+import { IconButton } from '@/components/IconButton';
+import { List } from '@/components/List';
+import { Loading } from '@/components/Loading';
+import { Nothing } from '@/components/Nothing';
+import { Screen } from '@/components/Screen';
+import { Section } from '@/components/Section';
+import { Text } from '@/components/Text';
+import { TopBar } from '@/components/TopBar';
+import { callPhone, openWhatsApp } from '@/contact';
+import { text } from '@/en';
+import { dueWords, rupees } from '@/format';
+import { PencilSimpleIcon, PhoneIcon, WhatsappLogoIcon } from '@/icons';
+import { colors, space, status } from '@/theme';
+import { useLoad } from '@/useLoad';
+
+const words = text.person;
+
+async function getAll(id: string, type: PersonType) {
+  const [person, projects, bills] = await Promise.all([
+    getPerson(id),
+    type === 'customer' ? Promise.all([getCustomerIds(id), getProjects()]).then(([ids, all]) => all.filter((one) => ids.includes(one.customerId))) : [],
+    type === 'supplier' ? getToPay().then((all) => all.filter((one) => one.contactId === id)) : [],
+  ]);
+  return { person, projects, bills };
+}
+
+// One customer, supplier or investor, with their projects or bills
+export default function PersonPage() {
+  const { id, type = 'customer' } = useLocalSearchParams<{ id: string; type?: PersonType }>();
+  const { data, failed, load, pull } = useLoad(useCallback(() => getAll(id, type), [id, type]));
+  if (!data || failed) return <Loading failed={failed} retry={load} />;
+  const { person, projects, bills } = data;
+  const facts = ([[words.phone, person.phone], [words.email, person.email], [words.address, [person.address, person.place].filter(Boolean).join(', ')], [words.gst, person.gst]] as [string, string][]).filter(([, value]) => value);
+
+  return (
+    <Screen
+      pull={pull}
+      header={<TopBar title={person.name} note={person.place} right={<IconButton icon={PencilSimpleIcon} color={colors.white} label={text.newPerson.edit} onPress={() => router.push(`/edit-person?id=${id}`)} />} />}
+      footer={
+        type === 'customer' && (
+          <View style={styles.row}>
+            <Half title={words.quotation} onPress={() => router.push(`/new-quotation?customer=${id}`)} />
+            <Half title={words.project} main onPress={() => router.push(`/new-project?customer=${id}`)} />
+          </View>
+        )
+      }
+    >
+      {person.phone !== '' && (
+        <View style={styles.row}>
+          <View style={styles.half}>
+            <Button title={words.call} kind="small" icon={PhoneIcon} onPress={() => callPhone(person.phone)} />
+          </View>
+          <View style={styles.half}>
+            <Button title={words.whatsapp} kind="smallGreen" icon={WhatsappLogoIcon} onPress={() => openWhatsApp('', person.phone)} />
+          </View>
+        </View>
+      )}
+      {facts.length > 0 && <Facts facts={facts} />}
+      {type === 'customer' && <Projects projects={projects} />}
+      {type === 'supplier' && <Bills bills={bills} />}
+    </Screen>
+  );
+}
+
+const Half = ({ title, main, onPress }: { title: string; main?: boolean; onPress: () => void }) => (
+  <View style={styles.half}>
+    <Button title={title} kind={main ? 'main' : 'outline'} onPress={onPress} />
+  </View>
+);
+
+const Projects = ({ projects }: { projects: Project[] }) => (
+  <Section title={words.projects}>
+    {projects.length ? (
+      <List rows={projects.map((one) => ({ key: one.id, title: one.name, note: `${text.projectStatus[one.status]}, ${text.percentDone(one.percent)}`, right: <Amount name={text.projects.toCollect} amount={one.toCollect} />, onPress: () => router.push(`/project/${one.id}`) }))} />
+    ) : (
+      <Nothing title={words.noProjects} />
+    )}
+  </Section>
+);
+
+const Bills = ({ bills }: { bills: Due[] }) => (
+  <Section title={words.bills}>
+    {bills.length ? (
+      <List
+        rows={bills.map((one) => {
+          const due = dueWords(one.dueOn);
+          return { key: one.id, title: one.project, note: due.words, noteColor: status[due.tone].text, right: <Text size="strong">{rupees(one.amount)}</Text>, onPress: () => router.push(`/pay-supplier?bill=${one.id}`) };
+        })}
+      />
+    ) : (
+      <Nothing title={words.noBills} />
+    )}
+  </Section>
+);
+
+const Amount = ({ name, amount }: { name: string; amount: number }) => (
+  <View style={{ alignItems: 'flex-end' }}>
+    <Text size="strong">{rupees(amount)}</Text>
+    <Text size="small" color={colors.muted}>
+      {name}
+    </Text>
+  </View>
+);
+
+const styles = StyleSheet.create({ row: { flexDirection: 'row', gap: space.m }, half: { flex: 1 } });

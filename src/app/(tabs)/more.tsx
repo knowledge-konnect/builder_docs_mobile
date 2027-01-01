@@ -7,7 +7,7 @@ import { Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
-import { ChartBarIcon, ClockCounterClockwiseIcon, FileTextIcon, GearSixIcon, HardHatIcon, type Icon, PackageIcon, ReceiptIcon, TranslateIcon, UserIcon, UsersThreeIcon } from '@/icons';
+import { BriefcaseIcon, ChartBarIcon, ClockCounterClockwiseIcon, FileTextIcon, GearSixIcon, HandshakeIcon, HardHatIcon, type Icon, PackageIcon, ReceiptIcon, TranslateIcon, UserIcon, UsersThreeIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 
 const words = text.more;
@@ -21,6 +21,8 @@ const tiles: { href: Href; icon: Icon; tone?: BadgeTone; item: Item }[] = [
   { href: '/reports', icon: ChartBarIcon, item: words.reports },
   { href: '/customers', icon: UsersThreeIcon, tone: 'navy', item: words.customers },
   { href: '/suppliers', icon: PackageIcon, tone: 'navy', item: words.suppliers },
+  { href: '/investors', icon: HandshakeIcon, tone: 'navy', item: words.investors },
+  { href: '/office', icon: BriefcaseIcon, tone: 'red', item: words.office },
 ];
 
 const link = (href: Href, icon: Icon, item: Item) => ({ key: item.title, ...item, icon, onPress: () => router.push(href) });

@@ -13,8 +13,10 @@ import { openWhatsApp } from '@/contact';
 import { text } from '@/en';
 import { fullDay, rupees } from '@/format';
 import { CheckCircleIcon, WhatsappLogoIcon } from '@/icons';
+import { sharePdf } from '@/sharePdf';
 import { colors, space } from '@/theme';
 import { useLoad } from '@/useLoad';
+import { useSave } from '@/useSave';
 
 const words = text.receipt;
 
@@ -22,6 +24,7 @@ const words = text.receipt;
 export default function ReceiptPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: receipt, failed, load } = useLoad(useCallback(() => getReceipt(id), [id]));
+  const sending = useSave();
   if (!receipt || failed) return <Loading failed={failed} retry={load} />;
   const { customer, phone, project, amount, paidBy, date, left, extra } = receipt;
   const pending = extra ? words.extraWords(rupees(extra)) : left ? words.leftWords(rupees(left)) : words.allPaid;
@@ -33,7 +36,13 @@ export default function ReceiptPage() {
       footer={
         <View style={{ gap: space.s }}>
           <Button title={words.share} icon={WhatsappLogoIcon} kind="whatsapp" onPress={share} />
-          <Button title={text.done} kind="outline" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
+          {sending.problem !== '' && (
+            <Text color={colors.red} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
+              {sending.problem}
+            </Text>
+          )}
+          <Button title={text.quotation.share} kind="outline" busy={sending.busy} onPress={() => sending.run(() => sharePdf('receipts', id, `${words.pdf} ${customer}`), sending.stop, text.quotation.shareFailed)} />
+          <Button title={text.done} kind="link" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
         </View>
       }
     >

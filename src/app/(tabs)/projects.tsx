@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { getProjects } from '@/api/projects';
+import { countWork, getProjects } from '@/api/projects';
 import { Button } from '@/components/Button';
 import { Loading } from '@/components/Loading';
 import { Nothing } from '@/components/Nothing';
@@ -17,7 +17,7 @@ export default function Projects() {
   const { data: projects, failed, load, pull } = useLoad(getProjects, 'projects');
   if (!projects || failed) return <Loading failed={failed} retry={load} tab title={text.projects.title} look="cards" />;
   return (
-    <Screen inTabs pull={pull} header={<TopBar tab title={text.projects.title} note={text.home.running(projects.filter((one) => one.status === 'in_progress').length)} />}>
+    <Screen inTabs pull={pull} header={<TopBar tab title={text.projects.title} note={countWork(projects)} />}>
       {projects.length === 0 && <Nothing picture title={text.work.none} />}
       {projects.length === 0 && <Button title={text.projects.add} onPress={() => router.push('/new-project')} />}
       {projects.map((project) => (

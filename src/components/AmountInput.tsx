@@ -5,12 +5,28 @@ import { colors, fonts, radius, space } from '@/theme';
 
 type Props = { label: string; value: number | null; onChange: (value: number | null) => void; autoFocus?: boolean };
 
-// Rupee box: whole rupees only. Accepts digits only and shows 1,63,000. Empty gives null, not zero.
+const grouped = (rupees: string) => Number(rupees).toLocaleString('en-IN');
+
+// "2,45,600.5" gives ["245600", "5"]. Without a point the second part is missing.
+function partsOf(typed: string): [rupees: string, paise?: string] {
+  const [first, ...rest] = typed.split('.');
+  const rupees = first.replace(/\D/g, '').slice(0, 8);
+  return rest.length ? [rupees || '0', rest.join('').replace(/\D/g, '').slice(0, 2)] : [rupees];
+}
+
+const amountOf = ([rupees, paise]: ReturnType<typeof partsOf>) => (rupees ? Number(`${rupees}.${paise || 0}`) : null);
+const shown = (value: number | null) => (value === null ? '' : value.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }));
+
+// Rupee box: shows 1,63,000 or 1,63,000.50. Empty gives null, not zero.
 export function AmountInput({ label, value, onChange, autoFocus }: Props) {
   const [focused, setFocused] = useState(false);
-  const type = (typed: string) => {
-    const digits = typed.split('.')[0].replace(/\D/g, '').slice(0, 8);
-    onChange(digits ? Number(digits) : null);
+  const [typed, setTyped] = useState('');
+  const parts = partsOf(typed);
+  // What was typed stays as it is, like "500." on the way to 500.50. A value set from outside, like Full amount, replaces it.
+  const words = amountOf(parts) !== value ? shown(value) : parts[0] && [grouped(parts[0]), parts[1]].filter((part) => part !== undefined).join('.');
+  const type = (next: string) => {
+    setTyped(next);
+    onChange(amountOf(partsOf(next)));
   };
   return (
     <View style={{ gap: space.s }}>
@@ -22,11 +38,11 @@ export function AmountInput({ label, value, onChange, autoFocus }: Props) {
         <TextInput
           accessibilityLabel={label}
           maxFontSizeMultiplier={1.15}
-          value={value === null ? '' : value.toLocaleString('en-IN')}
+          value={words}
           onChangeText={type}
           placeholder="0"
           placeholderTextColor={colors.placeholder}
-          keyboardType="number-pad"
+          keyboardType="decimal-pad"
           autoFocus={autoFocus}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}

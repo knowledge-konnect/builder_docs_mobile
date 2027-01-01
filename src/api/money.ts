@@ -7,7 +7,7 @@ import { text } from '@/en';
 export type PaidBy = 'cash' | 'upi' | 'bank_transfer' | 'cheque';
 
 // One customer's money for a project, or one supplier's bill. No due day goes last.
-export type Due = { id: string; name: string; phone: string; project: string; amount: number; dueOn?: string };
+export type Due = { id: string; name: string; phone: string; project: string; amount: number; dueOn?: string; contactId?: string };
 const byDay = (a: Due, b: Due) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999');
 
 // Who can pay: each project's customer, and customers with an invoice that is not for a project.
@@ -65,7 +65,7 @@ export async function getToPay(): Promise<Due[]> {
   const [{ outstanding }, suppliers] = await Promise.all([get<{ outstanding: Bill[] }>('/reports/supplier-outstanding'), getSuppliers()]);
   const phones = new Map(suppliers.map((one) => [one.id, one.phone]));
   return outstanding
-    .map((one): Due => ({ id: one.id, name: one.supplier_name ?? one.description, phone: phones.get(one.party_id ?? '') ?? '', project: one.project?.name ?? text.noProject, amount: one.outstandingAmount, dueOn: one.due_date?.slice(0, 10) }))
+    .map((one): Due => ({ id: one.id, contactId: one.party_id ?? undefined, name: one.supplier_name ?? one.description, phone: phones.get(one.party_id ?? '') ?? '', project: one.project?.name ?? text.noProject, amount: one.outstandingAmount, dueOn: one.due_date?.slice(0, 10) }))
     .sort(byDay);
 }
 

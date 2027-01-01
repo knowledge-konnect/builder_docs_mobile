@@ -13,7 +13,7 @@ import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
 import { Select } from '@/components/Select';
 import { TopBar } from '@/components/TopBar';
-import { today } from '@/dates';
+import { addDays, today } from '@/dates';
 import { text } from '@/en';
 import { showToast } from '@/toast';
 import { useLoad } from '@/useLoad';
@@ -26,6 +26,8 @@ const paidOptions = [
   { value: 'later', title: words.later },
 ] as const;
 
+const dueOptions = [7, 15, 30].map((days) => ({ value: days, title: text.ask.days(days) }));
+
 const getChoices = () => Promise.all([getProjects(), getSuppliers()]);
 
 export default function AddExpense() {
@@ -36,6 +38,8 @@ export default function AddExpense() {
   const [type, setType] = useState<ExpenseType>();
   const [paid, setPaid] = useState<'yes' | 'later'>('yes');
   const [supplierId, setSupplierId] = useState<string>();
+  const [before, setBefore] = useState<string[]>(); // the suppliers there were when a new one was added
+  const [days, setDays] = useState(15);
   const [note, setNote] = useState('');
   const [date, setDate] = useState(today());
   const saving = useSave();
@@ -44,12 +48,19 @@ export default function AddExpense() {
   const [projects, suppliers] = data;
   const project = projects.find((one) => one.id === chosen) ?? projects[0];
   const later = paid === 'later';
-  const missing = !project ? text.work.none : !amount ? text.needAmount : !type ? words.needType : later && !supplierId && words.needSupplier;
+  // A supplier added from here is chosen when this page is back
+  const supplier = supplierId ?? (before && suppliers.find((one) => !before.includes(one.id))?.id);
+  const addSupplier = () => {
+    setBefore(suppliers.map((one) => one.id));
+    setSupplierId(undefined);
+    router.push('/new-person?type=supplier');
+  };
+  const missing = !project ? text.work.none : !amount ? text.needAmount : !type ? words.needType : later && !supplier && words.needSupplier;
   const close = () => {
     showToast(text.saved);
     router.back();
   };
-  const save = () => amount && type && project && saving.run(() => saveExpense({ projectId: project.id, type, amount, date, note: note.trim(), supplierId: later ? supplierId : undefined }), close);
+  const save = () => amount && type && project && saving.run(() => saveExpense({ projectId: project.id, type, amount, date, note: note.trim(), bill: later && supplier ? { supplierId: supplier, dueOn: addDays(today(), days) } : undefined }), close);
 
   return (
     <Screen header={<TopBar title={words.title} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onPress={save} />}>
@@ -58,7 +69,8 @@ export default function AddExpense() {
       <Choices label={words.type} options={types} value={type} onChange={setType} />
       <Select label={text.project} options={projects.map(({ id, name }) => ({ value: id, title: name }))} value={project?.id} onChange={setChosen} />
       <Choices label={words.paid} options={paidOptions} value={paid} onChange={setPaid} />
-      {later && <Select label={words.supplier} placeholder={suppliers.length ? words.choose : text.people.none} options={suppliers.map(({ id, name, place }) => ({ value: id, title: name, note: place }))} value={supplierId} onChange={setSupplierId} />}
+      {later && <Select label={words.supplier} placeholder={words.choose} add={{ title: words.addSupplier, onPress: addSupplier }} options={suppliers.map(({ id, name, place }) => ({ value: id, title: name, note: place }))} value={supplier} onChange={setSupplierId} />}
+      {later && <Choices label={words.when} options={dueOptions} value={days} onChange={setDays} />}
       <DayPicker label={text.date} value={date} onChange={setDate} />
       <Field label={text.noteOptional} placeholder={words.noteExample} value={note} onChangeText={setNote} maxLength={200} />
     </Screen>

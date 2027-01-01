@@ -38,10 +38,10 @@ export const onWaiting = (listener: typeof showWaiting) => {
 
 const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000));
 
-type Request = { method?: string; body?: unknown; headers?: Record<string, string> };
+type Request = { method?: string; body?: unknown; headers?: Record<string, string>; file?: boolean };
 type Answer = { status: number; json: any };
 
-async function sendOnce(path: string, { method = 'GET', body, headers }: Request = {}): Promise<Answer> {
+async function sendOnce(path: string, { method = 'GET', body, headers, file }: Request = {}): Promise<Answer> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 90_000);
   try {
@@ -55,6 +55,7 @@ async function sendOnce(path: string, { method = 'GET', body, headers }: Request
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: stop.signal,
     });
+    if (file && answer.ok && answer.headers.get('content-type')?.includes('pdf')) return { status: answer.status, json: new Uint8Array(await answer.arrayBuffer()) };
     // While the server wakes up, the answer is a web page and not JSON, so this fails too
     return { status: answer.status, json: JSON.parse(await answer.text()) };
   } catch {
@@ -217,6 +218,9 @@ export function get<T>(path: string): Promise<T> {
   return mine;
 }
 
+// A PDF made by the server
+export const getFile = (path: string) => loggedIn<Uint8Array>(() => sendPatiently(path, { file: true }));
+
 // When this phone last changed something on the server. What was loaded before that is old.
 let changedAt = Date.now();
 export const lastChange = () => changedAt;
@@ -245,6 +249,8 @@ export async function saveMoney<T>(path: string, body: unknown): Promise<T> {
 export const post = <T>(path: string, body: unknown) => changing(() => loggedIn<T>(() => sendOnce(path, { method: 'POST', body })));
 
 export const put = <T>(path: string, body: unknown) => changing(() => loggedIn<T>(() => sendOnce(path, { method: 'PUT', body })));
+
+export const remove = (path: string, body?: unknown) => changing(() => loggedIn<void>(() => sendOnce(path, { method: 'DELETE', body })));
 
 // The company's new name, for the screens and messages
 export function renameCompany(company: string) {

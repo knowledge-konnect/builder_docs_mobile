@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
-import { CaretDownIcon, CheckIcon } from '@/icons';
+import { CaretDownIcon, CheckIcon, PlusIcon } from '@/icons';
 import { colors, radius, space } from '@/theme';
 
-type Props = { label: string; placeholder?: string; options: { value: string; title: string; note?: string }[]; value?: string; onChange: (value: string) => void };
+type Props = { label: string; placeholder?: string; options: { value: string; title: string; note?: string }[]; value?: string; onChange: (value: string) => void; add?: { title: string; onPress: () => void } };
 
-// Pick one from a longer list, which opens from the bottom
-export function Select({ label, placeholder = '', options, value, onChange }: Props) {
+// Pick one from a longer list, which opens from the bottom. add is for a name that is not in it yet.
+export function Select({ label, placeholder = '', options, value, onChange, add }: Props) {
   const [open, setOpen] = useState(false);
   const chosen = options.find((one) => one.value === value);
   return (
@@ -53,6 +54,17 @@ export function Select({ label, placeholder = '', options, value, onChange }: Pr
             </Pressable>
           ))}
         </ScrollView>
+        {add && (
+          <Button
+            title={add.title}
+            kind="outline"
+            icon={PlusIcon}
+            onPress={() => {
+              setOpen(false);
+              add.onPress();
+            }}
+          />
+        )}
       </Sheet>
     </View>
   );

@@ -22,7 +22,7 @@ export function PeopleScreen({ title, type, get }: { title: string; type: Person
       header={<TopBar title={title} />}
       footer={<Button title={text.people.add} icon={PlusIcon} onPress={() => router.push(`/new-person?type=${type}`)} />}
       empty={<Nothing picture title={text.people.none} />}
-      rows={people.map(({ id, name, place, phone }) => ({ key: id, title: name, note: [place, phone].filter(Boolean).join(', '), right: <IconButton icon={PhoneIcon} color={colors.primaryText} label={text.call(name)} onPress={() => callPhone(phone)} /> }))}
+      rows={people.map(({ id, name, place, phone }) => ({ key: id, title: name, note: [place, phone].filter(Boolean).join(', '), onPress: () => router.push(`/person/${id}?type=${type}`), right: <IconButton icon={PhoneIcon} color={colors.primaryText} label={text.call(name)} onPress={() => callPhone(phone)} /> }))}
     />
   );
 }
