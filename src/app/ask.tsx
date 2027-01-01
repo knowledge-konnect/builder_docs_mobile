@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { me } from '@/api/account';
 import { getPayingCustomers } from '@/api/people';
+import { getCompany } from '@/api/company';
 import { askForPayment, getPlan } from '@/api/plan';
 import { getProject } from '@/api/projects';
 import { Button } from '@/components/Button';
@@ -28,14 +28,14 @@ const choices = [3, 7, 15].map((days) => ({ value: days, title: words.days(days)
 // Asks the customer for one payment of the plan, then offers to tell them on WhatsApp
 export default function AskForPayment() {
   const { project: projectId, payment: paymentId } = useLocalSearchParams<{ project: string; payment: string }>();
-  const { data, failed, load } = useLoad(useCallback(() => Promise.all([getProject(projectId), getPlan(projectId), getPayingCustomers()]), [projectId]));
+  const { data, failed, load } = useLoad(useCallback(() => Promise.all([getProject(projectId), getPlan(projectId), getPayingCustomers(), getCompany()]), [projectId]));
   const [days, setDays] = useState(7);
   const [left, setLeft] = useState<number>(); // what they still have to pay, once it is asked
   const saving = useSave();
   const payment = data?.[1].stages.find((one) => one.id === paymentId);
   if (!data || !payment || failed) return <Loading failed={failed || (!!data && !payment)} retry={load} />;
 
-  const [project, , customers] = data;
+  const [project, , customers, company] = data;
   const dueOn = addDays(today(), days);
   const phone = customers.find((one) => one.id === project.customerId)?.phone;
   const facts: [string, string][] = [
@@ -45,7 +45,7 @@ export default function AskForPayment() {
   ];
 
   if (left !== undefined) {
-    const message = words.message(project.customer, rupees(left), payment.name, project.name, fullDay(dueOn), me()?.company ?? '');
+    const message = words.message(project.customer, rupees(left), payment.name, project.name, fullDay(dueOn), company.name, company.upi_id);
     return (
       <Screen
         header={<TopBar title={words.done} />}

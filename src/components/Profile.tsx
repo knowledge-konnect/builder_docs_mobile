@@ -22,6 +22,7 @@ export function Profile() {
         ]}
       />
       <Button title={text.newPassword.title} kind="outline" onPress={() => router.push('/password')} />
+      <Button title={text.deleteAccount.title} kind="link" onPress={() => router.push('/delete-account')} />
     </View>
   );
 }

@@ -15,7 +15,7 @@ const link = (href: Href, icon: Icon, item: { title: string; note: string }) => 
 export default function More() {
   return (
     <Screen inTabs header={<TopBar tab title={text.tabs.more} />}>
-      <List rows={[link('/customers', UsersThreeIcon, words.customers), link('/suppliers', TruckIcon, words.suppliers), link('/quotations', FileTextIcon, words.quotations)]} />
+      <List rows={[link('/customers', UsersThreeIcon, words.customers), link('/suppliers', TruckIcon, words.suppliers), link('/quotations', FileTextIcon, words.quotations), link('/team', UserIcon, words.team)]} />
       <List rows={[link('/account', UserIcon, words.account), { key: 'language', title: words.language, icon: TranslateIcon, right: <Text color={colors.muted}>{words.english}</Text> }]} />
       <Text size="small" color={colors.muted} style={{ textAlign: 'center' }}>
         {words.website}

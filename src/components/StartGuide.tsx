@@ -12,6 +12,7 @@ import { box, colors, space } from '@/theme';
 const words = text.guide;
 const steps = [
   { key: 'customer', href: '/new-person?type=customer' },
+  { key: 'quotation', href: '/new-quotation' },
   { key: 'project', href: '/new-project' },
   { key: 'payment', href: '/payment' },
 ] as const satisfies { key: keyof Guide['done']; href: Href }[];

@@ -12,9 +12,9 @@ import { useSave } from '@/useSave';
 
 const words = text.newPerson;
 
-// A new customer or supplier. then=project opens the new project for this customer.
+// A new customer or supplier. then opens the new project or quotation for this customer.
 export default function NewPerson() {
-  const { type = 'customer', then } = useLocalSearchParams<{ type?: PersonType; then?: 'project' }>();
+  const { type = 'customer', then } = useLocalSearchParams<{ type?: PersonType; then?: 'project' | 'quotation' }>();
   const phoneField = useRef<FieldRef>(null);
   const placeField = useRef<FieldRef>(null);
   const [name, setName] = useState('');
@@ -31,7 +31,7 @@ export default function NewPerson() {
       () => addPerson(type, { name: name.trim(), phone, place: place.trim() }),
       (id) => {
         showToast(text.saved);
-        if (then === 'project') router.replace(`/new-project?customer=${id}`);
+        if (then) router.replace(then === 'project' ? `/new-project?customer=${id}` : `/new-quotation?customer=${id}`);
         else router.back();
       },
     );

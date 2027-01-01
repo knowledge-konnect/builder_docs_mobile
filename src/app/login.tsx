@@ -46,6 +46,9 @@ export default function Login() {
       </View>
       <Field label={words.email} next={passwordField} value={email} onChangeText={setEmail} error={tried && !email.trim() ? words.needEmail : undefined} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
       <Field ref={passwordField} label={words.password} password value={password} onChangeText={setPassword} error={tried && !password ? words.needPassword : undefined} autoCapitalize="none" autoComplete="current-password" onSubmitEditing={submit} />
+      <View style={{ alignItems: 'flex-start', marginTop: -space.m }}>
+        <Button title={words.forgot} kind="text" onPress={() => router.push('/forgot')} />
+      </View>
     </PictureScreen>
   );
 }

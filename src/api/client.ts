@@ -235,6 +235,20 @@ export const post = <T>(path: string, body: unknown) => loggedIn<T>(() => sendOn
 
 export const put = <T>(path: string, body: unknown) => loggedIn<T>(() => sendOnce(path, { method: 'PUT', body }));
 
+// POST /api/password-reset/request: sends an email with a link to choose a new password
+export async function askNewPassword(email: string) {
+  await wake();
+  const answer = await sendOnce('/password-reset/request', { method: 'POST', body: { email } });
+  if (answer.status === 429) throw new ApiError(text.login.tooMany, 429);
+  read(answer);
+}
+
+// DELETE /api/me. An owner's company closes with the account.
+export async function deleteAccount(password: string) {
+  await loggedIn<void>(() => sendOnce('/me', { method: 'DELETE', body: { password } }));
+  await forget();
+}
+
 // POST /api/change-password. Renewed first, so 401 can only mean that the current password is wrong.
 export async function changePassword(current: string, next: string) {
   await renew();
