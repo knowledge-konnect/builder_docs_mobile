@@ -1,0 +1,103 @@
+import { router } from 'expo-router';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { getHome } from '@/api/home';
+import { List } from '@/components/List';
+import { Loading } from '@/components/Loading';
+import { Nothing } from '@/components/Nothing';
+import { Screen } from '@/components/Screen';
+import { Section } from '@/components/Section';
+import { SitePicture } from '@/components/SitePicture';
+import { Text } from '@/components/Text';
+import { text } from '@/en';
+import { dueWords, rupees, when } from '@/format';
+import { box, colors, radius, space, status } from '@/theme';
+import { useLoad } from '@/useLoad';
+
+const words = text.home;
+
+export default function Home() {
+  const { data: home, failed, load, pull } = useLoad(getHome);
+  if (!home || failed) return <Loading failed={failed} retry={load} />;
+  return (
+    <Screen
+      inTabs
+      pull={pull}
+      header={
+        <View style={styles.top}>
+          <View style={styles.company}>
+            <Image source={require('../../../assets/logo.png')} style={{ width: 42, height: 42 }} />
+            <View style={{ flex: 1 }}>
+              <Text size="heading" color={colors.white} accessibilityRole="header" numberOfLines={1}>
+                {home.company}
+              </Text>
+              <Text size="small" color={colors.onNavy}>
+                {words.running(home.projects)}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.row}>
+            <Total title={words.collect} amount={home.collect.amount} note={words.customers(home.collect.people)} onPress={() => router.navigate('/money?show=collect')} />
+            <Total title={words.pay} amount={home.pay.amount} note={words.bills(home.pay.people)} onPress={() => router.navigate('/money?show=pay')} />
+          </View>
+        </View>
+      }
+    >
+      <Section title={words.attention}>
+        {home.attention.length ? (
+          <List
+            rows={home.attention.map(({ kind, id, name, amount, dueOn }) => {
+              const due = dueWords(dueOn);
+              return { key: kind + id, title: name, note: due.words, noteColor: status[due.tone].text, right: <Text size="strong">{rupees(amount)}</Text>, onPress: () => router.navigate(`/money?show=${kind}`) };
+            })}
+          />
+        ) : (
+          <Nothing title={words.nothing} />
+        )}
+      </Section>
+
+      {home.photos.length > 0 && (
+        <Section title={words.photos} link={words.allProjects} onLink={() => router.navigate('/projects')}>
+          <View style={styles.row}>
+            {home.photos.map((photo) => (
+              <Pressable key={photo.id} accessibilityRole="button" onPress={() => router.push(`/project/${photo.projectId}`)} style={({ pressed }) => [styles.photo, pressed && { opacity: 0.85 }]}>
+                <SitePicture photo={photo} />
+                <View style={{ padding: space.m }}>
+                  <Text size="strong" numberOfLines={2}>
+                    {photo.project}
+                  </Text>
+                  <Text size="small" color={colors.muted} numberOfLines={1}>
+                    {photo.stage}, {when(photo.at)}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </Section>
+      )}
+    </Screen>
+  );
+}
+
+function Total({ title, amount, note, onPress }: { title: string; amount: number; note: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.total, pressed && { opacity: 0.85 }]}>
+      <Text size="small" color={colors.onNavy}>
+        {title}
+      </Text>
+      <Text size="amount" color={colors.white} numberOfLines={1} adjustsFontSizeToFit>
+        {rupees(amount)}
+      </Text>
+      <Text size="small" color={colors.onNavy}>
+        {note}
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  top: { gap: space.l, padding: space.l, paddingTop: space.m, backgroundColor: colors.navy },
+  company: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  row: { flexDirection: 'row', gap: space.m },
+  total: { flex: 1, gap: 2, padding: space.m, borderRadius: radius.l, backgroundColor: colors.navySoft },
+  photo: { ...box, flex: 1, overflow: 'hidden' },
+});

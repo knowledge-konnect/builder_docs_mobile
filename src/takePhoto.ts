@@ -1,0 +1,28 @@
+import * as ImagePicker from 'expo-image-picker';
+import { text } from '@/en';
+import { showToast } from '@/toast';
+
+// Smaller than the camera's own, so it can be sent on a weak network
+const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6 };
+
+const uriOf = (result: ImagePicker.ImagePickerResult) => result.assets?.[0]?.uri;
+
+// Both give the photo's address on the phone, or nothing when the person goes back
+export async function takePhoto() {
+  try {
+    const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+    if (!granted) return void showToast(text.photo.notAllowed);
+    return uriOf(await ImagePicker.launchCameraAsync(options));
+  } catch {
+    showToast(text.photo.noCamera);
+  }
+}
+
+// The phone's own photo picker needs no permission
+export async function choosePhoto() {
+  try {
+    return uriOf(await ImagePicker.launchImageLibraryAsync(options));
+  } catch {
+    showToast(text.photo.noGallery);
+  }
+}

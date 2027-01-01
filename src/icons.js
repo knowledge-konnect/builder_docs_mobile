@@ -1,0 +1,29 @@
+// Only the icons the app uses. Importing them from 'phosphor-react-native' would add all 1,500 to the app.
+// A new icon goes here and in icons.d.ts.
+export { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
+export { BuildingsIcon } from 'phosphor-react-native/src/icons/Buildings';
+export { CameraIcon } from 'phosphor-react-native/src/icons/Camera';
+export { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
+export { CaretLeftIcon } from 'phosphor-react-native/src/icons/CaretLeft';
+export { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
+export { CheckIcon } from 'phosphor-react-native/src/icons/Check';
+export { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
+export { CurrencyInrIcon } from 'phosphor-react-native/src/icons/CurrencyInr';
+export { EyeIcon } from 'phosphor-react-native/src/icons/Eye';
+export { EyeSlashIcon } from 'phosphor-react-native/src/icons/EyeSlash';
+export { FileTextIcon } from 'phosphor-react-native/src/icons/FileText';
+export { HandCoinsIcon } from 'phosphor-react-native/src/icons/HandCoins';
+export { HouseIcon } from 'phosphor-react-native/src/icons/House';
+export { ImagesIcon } from 'phosphor-react-native/src/icons/Images';
+export { ListIcon } from 'phosphor-react-native/src/icons/List';
+export { PhoneIcon } from 'phosphor-react-native/src/icons/Phone';
+export { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
+export { ReceiptIcon } from 'phosphor-react-native/src/icons/Receipt';
+export { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';
+export { TranslateIcon } from 'phosphor-react-native/src/icons/Translate';
+export { TruckIcon } from 'phosphor-react-native/src/icons/Truck';
+export { UserIcon } from 'phosphor-react-native/src/icons/User';
+export { UsersThreeIcon } from 'phosphor-react-native/src/icons/UsersThree';
+export { WhatsappLogoIcon } from 'phosphor-react-native/src/icons/WhatsappLogo';
+export { WifiSlashIcon } from 'phosphor-react-native/src/icons/WifiSlash';
+export { XIcon } from 'phosphor-react-native/src/icons/X';

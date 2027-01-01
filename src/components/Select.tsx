@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Sheet } from '@/components/Sheet';
+import { Text } from '@/components/Text';
+import { CaretDownIcon, CheckIcon } from '@/icons';
+import { colors, radius, space } from '@/theme';
+
+type Props = { label: string; placeholder?: string; options: { value: string; title: string; note?: string }[]; value?: string; onChange: (value: string) => void };
+
+// Pick one from a longer list, which opens from the bottom
+export function Select({ label, placeholder = '', options, value, onChange }: Props) {
+  const [open, setOpen] = useState(false);
+  const chosen = options.find((one) => one.value === value);
+  return (
+    <View style={{ gap: space.s }}>
+      <Text size="strong">{label}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${chosen?.title ?? placeholder}`}
+        onPress={() => {
+          Keyboard.dismiss();
+          setOpen(true);
+        }}
+        style={styles.field}
+      >
+        <Text color={chosen ? colors.text : colors.placeholder} numberOfLines={1} style={{ flex: 1 }}>
+          {chosen?.title ?? placeholder}
+        </Text>
+        <CaretDownIcon size={20} color={colors.muted} />
+      </Pressable>
+      <Sheet title={label} open={open} close={() => setOpen(false)}>
+        <ScrollView style={{ maxHeight: 400 }}>
+          {options.map((one) => (
+            <Pressable
+              key={one.value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: one.value === value }}
+              onPress={() => {
+                setOpen(false);
+                onChange(one.value);
+              }}
+              style={({ pressed }) => [styles.option, pressed && { backgroundColor: colors.soft }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text size="strong">{one.title}</Text>
+                {one.note && (
+                  <Text size="small" color={colors.muted}>
+                    {one.note}
+                  </Text>
+                )}
+              </View>
+              {one.value === value && <CheckIcon size={24} color={colors.primaryText} weight="bold" />}
+            </Pressable>
+          ))}
+        </ScrollView>
+      </Sheet>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: 16, borderWidth: 1.5, borderColor: colors.fieldBorder, borderRadius: radius.m, backgroundColor: colors.card },
+  option: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.m, borderTopWidth: 1, borderColor: colors.line },
+});
