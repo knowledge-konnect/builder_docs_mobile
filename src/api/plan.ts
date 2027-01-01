@@ -4,7 +4,8 @@ export type Payment = { id: string; name: string; percentage: number; amount: nu
 export type Step =
   | { kind: 'collect'; stageName: string | null; amount: number; dueDate: string | null; overdue: boolean }
   | { kind: 'ask_payment'; paymentStageId: string; stageName: string; amount: number }
-  | { kind: 'start_work' | 'finish_work'; stageId: string; stageName: string }
+  | { kind: 'start_work'; stageId: string; stageName: string; laterStages?: { id: string; name: string }[] }
+  | { kind: 'finish_work'; stageId: string; stageName: string }
   | { kind: 'close_project' };
 export type Plan = { stages: Payment[]; nextSteps: Step[] };
 
@@ -19,5 +20,7 @@ export async function askForPayment(projectId: string, { id, amount }: Payment, 
   return amount - (plan?.stages.find((one) => one.id === id)?.paid ?? 0);
 }
 
+// The work is at this stage already, so the stages before it are done
+export const startFurther = (stageId: string) => put<void>(`/project-stages/${stageId}`, { stage: { status: 'in_progress', finishEarlier: true } });
 export const setWork = (stageId: string, state: 'in_progress' | 'completed') => put<void>(`/project-stages/${stageId}`, { stage: { status: state } });
 export const finishProject = (projectId: string) => put<void>(`/projects/${projectId}`, { status: 'completed' });

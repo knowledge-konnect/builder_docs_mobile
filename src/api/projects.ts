@@ -1,5 +1,6 @@
 import { get, post } from '@/api/client';
 import { getBillingId } from '@/api/people';
+import { text } from '@/en';
 
 export type Stage = { id: string; name: string; state: 'done' | 'now' | 'next' };
 export type ProjectStatus = 'in_progress' | 'planned' | 'on_hold' | 'completed';
@@ -24,6 +25,12 @@ const toStages = (rows: StageRow[]) => rows.filter((one) => one.status !== 'skip
 
 // The work going on now
 export const stageNow = (stages: Stage[]) => stages.find((one) => one.state === 'now');
+
+// For the line under a title: 2 projects running, or 1 project to start
+export function countWork(projects: { status: ProjectStatus }[]) {
+  const many = (status: ProjectStatus) => projects.filter((one) => one.status === status).length;
+  return many('in_progress') || !many('planned') ? text.home.running(many('in_progress')) : text.home.toStart(many('planned'));
+}
 
 // Finished projects go last
 const order: string[] = ['in_progress', 'planned', 'on_hold', 'completed'];

@@ -9,6 +9,7 @@ import { Section } from '@/components/Section';
 import { SitePicture } from '@/components/SitePicture';
 import { StartGuide } from '@/components/StartGuide';
 import { Text } from '@/components/Text';
+import { WorkCard } from '@/components/WorkCard';
 import { text } from '@/en';
 import { dueWords, rupees, when } from '@/format';
 import { box, colors, gradients, radius, space, status } from '@/theme';
@@ -17,7 +18,7 @@ import { useLoad } from '@/useLoad';
 const words = text.home;
 
 export default function Home() {
-  const { data: home, oldFrom, failed, load, pull } = useLoad(getHome, 'home');
+  const { data: home, oldFrom, failed, load, pull } = useLoad(getHome, 'home-2');
   if (!home || failed) return <Loading failed={failed} retry={load} look="home" />;
   return (
     <Screen
@@ -32,7 +33,7 @@ export default function Home() {
                 {home.company}
               </Text>
               <Text size="small" color={colors.onNavy}>
-                {[words.running(home.running), oldFrom && words.updated(when(oldFrom))].filter(Boolean).join(', ')}
+                {[home.count, oldFrom && words.updated(when(oldFrom))].filter(Boolean).join(', ')}
               </Text>
             </View>
           </View>
@@ -58,8 +59,23 @@ export default function Home() {
         )}
       </Section>
 
+      {home.projects.length > 0 && (
+        <Section title={words.projects} link={words.allProjects} onLink={() => router.navigate('/projects')}>
+          <View style={{ gap: space.m }}>
+            {home.projects.map((project) => (
+              <WorkCard key={project.id} work={project} note={project.customer} stage={text.projectStatus[project.status]} onPress={() => router.push(`/project/${project.id}`)}>
+                <View style={styles.row}>
+                  <Sum title={words.received} amount={project.received} />
+                  <Sum title={words.spent} amount={project.spent} />
+                </View>
+              </WorkCard>
+            ))}
+          </View>
+        </Section>
+      )}
+
       {home.photos.length > 0 && (
-        <Section title={words.photos} link={words.allProjects} onLink={() => router.navigate('/projects')}>
+        <Section title={words.photos}>
           <View style={styles.row}>
             {home.photos.map((photo) => (
               <Pressable key={photo.id} accessibilityRole="button" onPress={() => router.push(`/project/${photo.projectId}`)} style={({ pressed }) => [styles.photo, pressed && { opacity: 0.85 }]}>
@@ -80,6 +96,15 @@ export default function Home() {
     </Screen>
   );
 }
+
+const Sum = ({ title, amount }: { title: string; amount: number }) => (
+  <View style={{ flex: 1 }}>
+    <Text size="small" color={colors.muted}>
+      {title}
+    </Text>
+    <Text size="strong">{rupees(amount)}</Text>
+  </View>
+);
 
 function Total({ title, amount, note, onPress }: { title: string; amount: number; note: string; onPress: () => void }) {
   return (

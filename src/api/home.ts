@@ -2,7 +2,7 @@ import { me } from '@/api/account';
 import { getGuide } from '@/api/guide';
 import { type Due, getToCollect, getToPay } from '@/api/money';
 import { getPhotos } from '@/api/photos';
-import { getProjects } from '@/api/projects';
+import { countWork, getProjects } from '@/api/projects';
 import { daysUntil } from '@/dates';
 
 export type Attention = Due & { kind: 'collect' | 'pay' };
@@ -17,7 +17,8 @@ export async function getHome() {
     .sort((a, b) => a.dueOn!.localeCompare(b.dueOn!));
   return {
     company: me()?.company ?? '',
-    running: projects.filter((one) => one.status === 'in_progress').length,
+    count: countWork(projects),
+    projects: projects.filter((one) => one.status !== 'completed').slice(0, 2),
     collect: { amount: total(collect), people: new Set(collect.map((one) => one.name + one.phone)).size },
     pay: { amount: total(pay), bills: pay.length },
     attention: attention.slice(0, 3),

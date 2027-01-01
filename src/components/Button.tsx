@@ -27,7 +27,7 @@ export function Button({ title, label = title, onPress, kind = 'main', icon: Ico
       onPress={() => onPress()}
       style={({ pressed }) => [styles.base, styles[kind], disabled && kind === 'main' && styles.off, pressed && styles.pressed]}
     >
-      {busy ? <Dots color={color} /> : Icon && <Icon size={24} color={color} weight="duotone" duotoneOpacity={0.3} />}
+      {busy ? <Dots color={color} /> : Icon && <Icon size={24} color={color} weight="bold" />}
       <Text size="strong" color={color} style={{ flexShrink: 1 }}>
         {title}
       </Text>
