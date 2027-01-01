@@ -29,6 +29,11 @@ export const status = {
   plain: { text: colors.muted, back: '#F1EEE7' },
 };
 
+export const gradients = {
+  navy: 'linear-gradient(165deg, #172127 0%, #33454F 100%)', // behind the login picture
+  home: 'linear-gradient(180deg, #1E2A32 20%, #33454F 100%)', // starts in the colour behind the clock
+};
+
 export const space = { xs: 4, s: 8, m: 12, l: 20, xl: 32 };
 
 export const maxWidth = 600; // on a tablet the screens stay in the middle

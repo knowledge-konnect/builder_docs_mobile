@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { logIn, tryAs } from '@/api/account';
 import { Button } from '@/components/Button';
 import { Field, type FieldRef } from '@/components/Field';
+import { PictureScreen } from '@/components/PictureScreen';
 import { SaveFooter } from '@/components/SaveFooter';
-import { Screen } from '@/components/Screen';
+import { SiteScene } from '@/components/SiteScene';
 import { Text } from '@/components/Text';
 import { text } from '@/en';
 import { openFirst } from '@/openApp';
@@ -32,18 +33,13 @@ export default function Login() {
   };
 
   return (
-    <Screen
-      header={
-        <View style={styles.top}>
-          <Image source={require('../../assets/logo.png')} style={{ width: 56, height: 56 }} />
-          <Text size="title" color={colors.white} accessibilityRole="header">
-            {words.title}
-          </Text>
-          <Text color={colors.onNavy}>{words.body}</Text>
-        </View>
-      }
-      footer={<SaveFooter saving={saving} title={words.button} onPress={submit} />}
-    >
+    <PictureScreen picture={<SiteScene />} footer={<SaveFooter saving={saving} title={words.button} onPress={submit} />}>
+      <View style={{ gap: space.xs }}>
+        <Text size="title" accessibilityRole="header">
+          {words.title}
+        </Text>
+        <Text color={colors.muted}>{words.body}</Text>
+      </View>
       <Field label={words.email} next={passwordField} value={email} onChangeText={setEmail} error={tried && !email.trim() ? words.needEmail : undefined} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
       <Field ref={passwordField} label={words.password} password value={password} onChangeText={setPassword} error={tried && !password ? words.needPassword : undefined} autoCapitalize="none" autoComplete="current-password" onSubmitEditing={submit} />
       <View style={{ gap: space.s }}>
@@ -59,11 +55,10 @@ export default function Login() {
           </View>
         </View>
       </View>
-    </Screen>
+    </PictureScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  top: { gap: space.s, padding: space.l, paddingVertical: space.xl, backgroundColor: colors.navy },
   try: { flexDirection: 'row', gap: space.m },
 });

@@ -10,7 +10,7 @@ import { SitePicture } from '@/components/SitePicture';
 import { Text } from '@/components/Text';
 import { text } from '@/en';
 import { dueWords, rupees, when } from '@/format';
-import { box, colors, radius, space, status } from '@/theme';
+import { box, colors, gradients, radius, space, status } from '@/theme';
 import { useLoad } from '@/useLoad';
 
 const words = text.home;
@@ -25,7 +25,7 @@ export default function Home() {
       header={
         <View style={styles.top}>
           <View style={styles.company}>
-            <Image source={require('../../../assets/logo.png')} style={{ width: 42, height: 42 }} />
+            <Image source={require('../../../assets/logo.png')} style={{ width: 44, height: 44 }} />
             <View style={{ flex: 1 }}>
               <Text size="heading" color={colors.white} accessibilityRole="header" numberOfLines={1}>
                 {home.company}
@@ -95,9 +95,9 @@ function Total({ title, amount, note, onPress }: { title: string; amount: number
 }
 
 const styles = StyleSheet.create({
-  top: { gap: space.l, padding: space.l, paddingTop: space.m, backgroundColor: colors.navy },
+  top: { gap: space.l, padding: space.l, paddingTop: space.m, backgroundColor: colors.navy, backgroundImage: gradients.home, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
   company: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   row: { flexDirection: 'row', gap: space.m },
-  total: { flex: 1, gap: 2, padding: space.m, borderRadius: radius.l, backgroundColor: colors.navySoft },
+  total: { flex: 1, gap: 2, padding: space.m, borderWidth: 1, borderColor: `${colors.white}26`, borderRadius: radius.l, backgroundColor: `${colors.white}14` },
   photo: { ...box, flex: 1, overflow: 'hidden' },
 });
