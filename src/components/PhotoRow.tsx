@@ -9,7 +9,8 @@ import { when } from '@/format';
 import { box, colors, space } from '@/theme';
 
 // One site photo with its words beside it. onRetry shows if it was sent, and sends a failed one again.
-export function PhotoRow({ photo, title, onRetry }: { photo: Photo; title: string; onRetry?: () => void }) {
+// onShare is for the owner: shows the photo to the customer, or hides it.
+export function PhotoRow({ photo, title, onRetry, onShare, busy = false }: { photo: Photo; title: string; onRetry?: () => void; onShare?: () => void; busy?: boolean }) {
   const failed = photo.state === 'failed';
   return (
     <View style={styles.box}>
@@ -24,9 +25,15 @@ export function PhotoRow({ photo, title, onRetry }: { photo: Photo; title: strin
           <Text size="small" color={colors.muted}>
             {[onRetry ? photo.stage : photo.by, when(photo.at)].join(', ')}
           </Text>
+          {onShare && photo.shared && <Pill title={text.customerSees} tone="good" />}
           {onRetry && <Pill title={failed ? text.updates.failed : text.updates.sent} tone={failed ? 'late' : 'good'} />}
         </View>
       </View>
+      {onShare && photo.shared !== undefined && (
+        <View style={styles.again}>
+          <Button title={photo.shared ? text.hide : text.show} kind="link" busy={busy} onPress={onShare} />
+        </View>
+      )}
       {failed && onRetry && (
         <View style={styles.again}>
           <Button title={text.tryAgain} kind="link" onPress={onRetry} />

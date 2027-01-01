@@ -28,7 +28,7 @@ export function Field({ label, error, hint, password = false, next, ...props }: 
           secureTextEntry={hidden}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          style={styles.input}
+          style={[styles.input, props.multiline && styles.tall]}
         />
         {password && (
           <IconButton
@@ -51,4 +51,5 @@ export function Field({ label, error, hint, password = false, next, ...props }: 
 const styles = StyleSheet.create({
   box: { minHeight: 56, flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: radius.m, backgroundColor: colors.card },
   input: { flex: 1, minWidth: 0, alignSelf: 'stretch', paddingHorizontal: 16, fontFamily: fonts.regular, fontSize: 16, color: colors.text },
+  tall: { minHeight: 280, paddingVertical: space.m, lineHeight: 24, textAlignVertical: 'top' },
 });

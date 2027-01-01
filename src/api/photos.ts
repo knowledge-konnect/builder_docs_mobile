@@ -1,15 +1,18 @@
 import { isStaff, me } from '@/api/account';
-import { ApiError, ConnectionError, get, post } from '@/api/client';
+import { ApiError, ConnectionError, get, post, put } from '@/api/client';
 import { text } from '@/en';
 import { deleteKept, keepFile } from '@/keepFile';
 import { getSaved, save } from '@/saved';
 import { shrink } from '@/shrink';
 
-export type Photo = { id: string; project: string; projectId: string; stage: string; note: string; by: string; at: string; state: 'sent' | 'failed'; uri: string };
+export type Photo = { id: string; project: string; projectId: string; stage: string; note: string; by: string; at: string; state: 'sent' | 'failed'; uri: string; shared?: boolean };
 
-type Row = { id: string; projectId: string; projectName: string; stage: string | null; note: string; by: string; at: string; photoUrl: string };
+type Row = { id: string; projectId: string; projectName: string; stage: string | null; note: string; by: string; at: string; photoUrl: string; shared?: boolean };
 
-const toPhoto = ({ id, projectId, projectName, stage, note, by, at, photoUrl }: Row): Photo => ({ id, projectId, project: projectName, stage: stage ?? text.photo.other, note, by, at, state: 'sent', uri: photoUrl });
+const toPhoto = ({ id, projectId, projectName, stage, note, by, at, photoUrl, shared }: Row): Photo => ({ id, projectId, project: projectName, stage: stage ?? text.photo.other, note, by, at, state: 'sent', uri: photoUrl, shared });
+
+// PUT /api/project-progress-updates/{id}. Only an owner or admin chooses what the customer sees.
+export const sharePhoto = (id: string, shared: boolean) => put<void>(`/project-progress-updates/${id}`, { update: { visibilityStatus: shared ? 'published' : 'draft' } });
 
 // GET /api/mobile/site-updates. Newest first.
 export async function getPhotos(projectId?: string): Promise<Photo[]> {
