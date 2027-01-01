@@ -19,7 +19,7 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees } from '@/format';
-import { ClockCounterClockwiseIcon, FileTextIcon, WhatsappLogoIcon } from '@/icons';
+import { ClockCounterClockwiseIcon, FileTextIcon, HandshakeIcon, WhatsappLogoIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 import { showToast } from '@/toast';
 import { useSave } from '@/useSave';
@@ -76,6 +76,7 @@ export default function ProjectPage() {
       <List
         rows={[
           ...(project.customerId ? [{ key: 'weekly', title: text.weekly.title, note: words.weeklyNote, icon: WhatsappLogoIcon, onPress: () => router.push(`/weekly?project=${id}`) }] : []),
+          ...(project.customerId ? [{ key: 'extra', title: text.extra.title, note: words.extraNote, icon: HandshakeIcon, onPress: () => router.push(`/extra?project=${id}`) }] : []),
           { key: 'documents', title: text.documents.title, note: words.documentsNote, icon: FileTextIcon, onPress: () => router.push(`/documents?project=${id}&name=${name}`) },
           { key: 'history', title: words.history, note: words.historyNote, icon: ClockCounterClockwiseIcon, onPress: () => router.push(`/history?project=${id}&name=${name}`) },
         ]}
