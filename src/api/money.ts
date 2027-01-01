@@ -69,7 +69,7 @@ export async function getToPay(): Promise<Due[]> {
     .sort(byDay);
 }
 
-// POST /api/receipts. Gives the id of the receipt. On the website it waits to be matched to an invoice, like one saved there.
+// POST /api/receipts. Gives the id of the receipt. The API uses it for the oldest invoice, and keeps the rest as an advance.
 export async function savePayment({ payer, amount, paidBy, date }: { payer: Payer; amount: number; paidBy: PaidBy; date: string }) {
   const { receipt } = await saveMoney<{ receipt: { id: string } }>('/receipts', { receipt: { customerId: payer.customerId, projectId: payer.projectId, amount, paymentMethod: paidBy, receivedDate: date } });
   return receipt.id;

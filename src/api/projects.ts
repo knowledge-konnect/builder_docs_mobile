@@ -1,4 +1,5 @@
-import { get } from '@/api/client';
+import { get, post } from '@/api/client';
+import { getBillingId } from '@/api/people';
 
 export type Stage = { id: string; name: string; state: 'done' | 'now' | 'next' };
 export type ProjectStatus = 'in_progress' | 'planned' | 'on_hold' | 'completed';
@@ -68,4 +69,35 @@ type MyProject = { id: string; name: string; siteAddress: string | null; status:
 export async function getMyWork(): Promise<Work[]> {
   const { projects } = await get<{ projects: MyProject[] }>('/mobile/my-projects');
   return projects.sort(byStatus).map(({ id, name, siteAddress, status, percent, stages }) => ({ id, name, place: siteAddress ?? '', status, percent, stages: toStages(stages) }));
+}
+
+type Type = { id: string; name: string };
+type AcceptedRow = { id: string; project_name: string | null; project_city: string | null; project_location: string | null; project_type: string | null; project_type_id: string | null; grand_total: number | null; customers: { name: string } | null };
+export type Accepted = { id: string; name: string; customer: string; place: string; typeId: string; type: string; amount: number };
+
+// GET /api/masters/projectTypes: house, villa, apartment. The work stages come from the type.
+export const getTypes = async () => (await get<{ items: Type[] }>('/masters/projectTypes')).items.map(({ id, name }) => ({ id, name }));
+
+// What the accepted quotation says about the project
+export async function getAccepted(quotationId: string): Promise<Accepted | undefined> {
+  const { quotations } = await get<{ quotations: AcceptedRow[] }>('/quotations');
+  const one = quotations.find(({ id }) => id === quotationId);
+  return one && { id: one.id, name: one.project_name ?? '', customer: one.customers?.name ?? '', place: one.project_location || one.project_city || '', typeId: one.project_type_id ?? '', type: one.project_type ?? '', amount: Number(one.grand_total ?? 0) };
+}
+
+type NewProject = { name: string; place: string; typeId: string; type: string; amount: number | null; contactId?: string; quotationId?: string };
+
+// POST /api/projects. With a quotation, the customer comes from it. Gives the project's id.
+export async function addProject({ name, place, typeId, type, amount, contactId, quotationId }: NewProject) {
+  const { project } = await post<{ project: { id: string } }>('/projects', {
+    name,
+    siteAddress: place || null,
+    projectTypeId: typeId || null,
+    projectType: type,
+    businessModel: 'contract_construction',
+    contractAmount: amount ?? 0,
+    customerId: contactId ? await getBillingId(contactId) : null,
+    sourceDocumentId: quotationId ?? null,
+  });
+  return project.id;
 }

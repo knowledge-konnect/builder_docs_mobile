@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { getProjects } from '@/api/projects';
+import { Button } from '@/components/Button';
 import { Loading } from '@/components/Loading';
 import { Nothing } from '@/components/Nothing';
 import { Screen } from '@/components/Screen';
@@ -18,6 +19,7 @@ export default function Projects() {
   return (
     <Screen inTabs pull={pull} header={<TopBar tab title={text.projects.title} note={text.home.running(projects.filter((one) => one.status === 'in_progress').length)} />}>
       {projects.length === 0 && <Nothing picture title={text.work.none} />}
+      {projects.length === 0 && <Button title={text.projects.add} onPress={() => router.push('/new-project')} />}
       {projects.map((project) => (
         <WorkCard key={project.id} work={project} note={[project.customer, project.place].filter(Boolean).join(', ')} stage={text.projectStatus[project.status]} onPress={() => router.push(`/project/${project.id}`)}>
           <View style={{ flexDirection: 'row' }}>

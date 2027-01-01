@@ -30,7 +30,7 @@ export const status = {
 };
 
 export const gradients = {
-  navy: 'linear-gradient(165deg, #172127 0%, #33454F 100%)', // behind the login picture
+  navy: 'linear-gradient(180deg, #172127 0%, #2C3B44 55%, #4A4A42 100%)', // behind the login picture
   home: 'linear-gradient(180deg, #1E2A32 20%, #33454F 100%)', // starts in the colour behind the clock
 };
 
