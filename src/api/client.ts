@@ -104,9 +104,21 @@ async function keep({ token, refreshToken }: Tokens) {
   if (refreshToken) await saveToken(refreshToken);
 }
 
-type LoginAnswer = Tokens & { user: { email: string; fullName: string | null; mustChangePassword: boolean } };
+type Person = { email: string; fullName: string | null; role: string; mustChangePassword: boolean };
+type LoginAnswer = Tokens & { user: Person };
 
-// POST /api/login, then GET /api/company for the company and the role in it
+// Logged in, but without a company yet
+let newOwner: Person | undefined;
+
+function open(user: Person, company: { name: string; callerRole: Role }) {
+  newOwner = undefined;
+  session = { name: user.fullName ?? user.email, email: user.email, role: company.callerRole, company: company.name, newPassword: user.mustChangePassword };
+  save('session', session);
+  return session;
+}
+
+// POST /api/login, then GET /api/company for the company and the role in it.
+// Gives nothing for an owner who has not added the company yet.
 export async function start(email: string, password: string) {
   await wake();
   const login = await sendOnce('/login', { method: 'POST', body: { email, password } });
@@ -115,14 +127,36 @@ export async function start(email: string, password: string) {
   const { user, ...tokens } = read<LoginAnswer>(login);
   await keep(tokens);
   const { company } = await get<{ company: { name: string; callerRole: Role } | null }>('/company');
-  if (!company) {
-    // A customer or an investor, or an owner who has not added the company on the website yet
+  if (company) return open(user, company);
+  if (user.role === 'client' || user.role === 'investor') {
     await endSession();
     throw new ApiError(text.login.noCompany, 403);
   }
-  session = { name: user.fullName ?? user.email, email: user.email, role: company.callerRole, company: company.name, newPassword: user.mustChangePassword };
-  save('session', session);
-  return session;
+  newOwner = user;
+}
+
+// POST /api/signup. The company comes next.
+export async function register(fullName: string, email: string, password: string) {
+  await wake();
+  const answer = await sendOnce('/signup', { method: 'POST', body: { fullName, email, password } });
+  if (answer.status === 429) throw new ApiError(text.login.tooMany, 429);
+  const { user, ...tokens } = read<LoginAnswer>(answer);
+  await keep(tokens);
+  newOwner = user;
+}
+
+// POST /api/company. The website's Settings page has the GST number, bank and logo.
+export async function addCompany(name: string, phone: string, city: string) {
+  if (!newOwner) throw new ApiError(text.login.again, 401);
+  const owner = newOwner;
+  try {
+    await post('/company', { name, phone, address: city, email: owner.email });
+  } catch (error) {
+    // 409: an earlier try was saved, but its answer was lost
+    if (!(error instanceof ApiError && error.status === 409)) throw error;
+  }
+  const { company } = await get<{ company: { name: string; callerRole: Role } }>('/company');
+  return open(owner, company);
 }
 
 // Opens the app without waiting for the server: the first call gets the access token
@@ -152,6 +186,7 @@ function renew() {
 
 async function forget() {
   session = undefined;
+  newOwner = undefined;
   accessToken = '';
   clearSaved();
   await deleteToken();
@@ -197,6 +232,8 @@ export async function saveMoney<T>(path: string, body: unknown): Promise<T> {
 
 // Any other POST. Sent once, so without internet it fails at once.
 export const post = <T>(path: string, body: unknown) => loggedIn<T>(() => sendOnce(path, { method: 'POST', body }));
+
+export const put = <T>(path: string, body: unknown) => loggedIn<T>(() => sendOnce(path, { method: 'PUT', body }));
 
 // POST /api/change-password. Renewed first, so 401 can only mean that the current password is wrong.
 export async function changePassword(current: string, next: string) {

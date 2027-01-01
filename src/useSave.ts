@@ -19,5 +19,8 @@ export function useSave() {
     }
   }
 
-  return { ...saving, run };
+  // For a save that stays on the same screen
+  const stop = () => setSaving({ busy: false, problem: '' });
+
+  return { ...saving, run, stop };
 }

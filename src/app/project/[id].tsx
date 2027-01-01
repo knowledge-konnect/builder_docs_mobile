@@ -2,10 +2,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { getPhotos } from '@/api/photos';
+import { getPlan } from '@/api/plan';
 import { getProject } from '@/api/projects';
 import { Button } from '@/components/Button';
 import { Loading } from '@/components/Loading';
+import { NextSteps } from '@/components/NextSteps';
 import { Nothing } from '@/components/Nothing';
+import { PaymentPlan } from '@/components/PaymentPlan';
 import { PhotoRow } from '@/components/PhotoRow';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Screen } from '@/components/Screen';
@@ -22,9 +25,9 @@ const words = text.projectPage;
 
 export default function ProjectPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getProject(id), getPhotos(id)]), [id]));
+  const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getProject(id), getPhotos(id), getPlan(id).catch(() => ({ stages: [], nextSteps: [] }))]), [id]));
   if (!data || failed) return <Loading failed={failed} retry={load} />;
-  const [project, photos] = data;
+  const [project, photos, plan] = data;
   return (
     <Screen
       pull={pull}
@@ -48,6 +51,9 @@ export default function ProjectPage() {
         <Money title={words.received} amount={project.received} color={colors.green} />
         <Money title={words.spent} amount={project.spent} />
       </View>
+
+      {plan.nextSteps.length > 0 && <NextSteps steps={plan.nextSteps} projectId={id} reload={load} />}
+      {plan.stages.length > 0 && <PaymentPlan payments={plan.stages} projectId={id} />}
 
       <Section title={words.stages}>
         <View style={styles.row}>

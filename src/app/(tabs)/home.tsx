@@ -7,6 +7,7 @@ import { Nothing } from '@/components/Nothing';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { SitePicture } from '@/components/SitePicture';
+import { StartGuide } from '@/components/StartGuide';
 import { Text } from '@/components/Text';
 import { text } from '@/en';
 import { dueWords, rupees, when } from '@/format';
@@ -42,6 +43,8 @@ export default function Home() {
         </View>
       }
     >
+      {home.guide && <StartGuide guide={home.guide} />}
+
       <Section title={words.attention}>
         {home.attention.length ? (
           <List

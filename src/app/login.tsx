@@ -1,6 +1,8 @@
+import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { logIn } from '@/api/account';
+import { Button } from '@/components/Button';
 import { Field, type FieldRef } from '@/components/Field';
 import { PictureScreen } from '@/components/PictureScreen';
 import { SaveFooter } from '@/components/SaveFooter';
@@ -27,7 +29,15 @@ export default function Login() {
   }
 
   return (
-    <PictureScreen picture={<SiteScene />} footer={<SaveFooter saving={saving} title={words.button} onPress={submit} />}>
+    <PictureScreen
+      picture={<SiteScene />}
+      footer={
+        <View>
+          <SaveFooter saving={saving} title={words.button} onPress={submit} />
+          <Button title={words.register} kind="link" onPress={() => router.push('/register')} />
+        </View>
+      }
+    >
       <View style={{ gap: space.xs }}>
         <Text size="title" accessibilityRole="header">
           {words.title}
