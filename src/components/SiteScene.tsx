@@ -1,9 +1,10 @@
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { BuilderArt } from '@/components/Builder';
 import { colors, fonts } from '@/theme';
 
 const windows = [0, 1, 2, 3].flatMap((i) => [0, 1].map((floor) => ({ x: 74 + i * 33, y: 166 + floor * 38, on: (i + floor) % 3 !== 1 })));
 
-// A house being built, for the login screen. The crane brings the name board.
+// A house being built, for the login screen. The crane brings the name board and the builder shows his bill.
 export function SiteScene() {
   return (
     <Svg width="100%" height="100%" viewBox="0 0 390 253" preserveAspectRatio="xMidYMax meet" accessibilityLabel="BuilderDocs">
@@ -36,6 +37,10 @@ export function SiteScene() {
 
       {/* scaffold */}
       <Path d="M228 250V140M252 250V140M228 168H252M228 196H252M228 224H252M228 224L252 196M228 196L252 168" stroke={colors.dot} strokeWidth={2.5} fill="none" />
+
+      <G transform="translate(200 124) scale(0.28)">
+        <BuilderArt />
+      </G>
 
       <Rect x={-300} y={249} width={990} height={4} fill={colors.primary} />
     </Svg>

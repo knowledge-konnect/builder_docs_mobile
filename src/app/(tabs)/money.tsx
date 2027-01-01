@@ -34,7 +34,7 @@ export default function Money() {
   return (
     <Screen inTabs pull={pull} header={<TopBar tab title={words.title} />}>
       <Choices options={views} value={show} onChange={(value) => router.setParams({ show: value })} />
-      {list.length === 0 && <Nothing title={collecting ? words.nothingToCollect : words.nothingToPay} />}
+      {list.length === 0 && <Nothing picture title={collecting ? words.nothingToCollect : words.nothingToPay} />}
       {list.length > 0 && (
         <View style={styles.row}>
           <Text color={colors.muted} style={{ flex: 1 }}>

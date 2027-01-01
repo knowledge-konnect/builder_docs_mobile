@@ -17,7 +17,7 @@ export default function Projects() {
   if (!projects || failed) return <Loading failed={failed} retry={load} />;
   return (
     <Screen inTabs pull={pull} header={<TopBar tab title={text.projects.title} note={text.home.running(projects.length)} />}>
-      {projects.length === 0 && <Nothing title={text.work.none} />}
+      {projects.length === 0 && <Nothing picture title={text.work.none} />}
       {projects.map((project) => (
         <WorkCard key={project.id} work={project} note={`${project.customer}, ${project.place}`} stage={project.stage} onPress={() => router.push(`/project/${project.id}`)}>
           <View style={{ flexDirection: 'row' }}>

@@ -18,7 +18,7 @@ export default function MyWork() {
   if (!work || failed) return <Loading failed={failed} retry={load} />;
   return (
     <Screen inTabs pull={pull} header={<TopBar tab title={text.tabs.work} note={`${me()?.name}, ${me()?.company}`} />}>
-      {work.length === 0 && <Nothing title={words.none} />}
+      {work.length === 0 && <Nothing picture title={words.none} />}
       {work.map((one) => (
         <WorkCard key={one.id} work={one} note={one.place} stage={words.now(one.stage)}>
           <Button title={words.add} label={`${words.add}, ${one.name}`} icon={CameraIcon} onPress={() => router.push(`/photo?project=${one.id}`)} />

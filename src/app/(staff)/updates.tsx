@@ -18,7 +18,7 @@ export default function MyUpdates() {
     );
   return (
     <Screen inTabs pull={pull} header={<TopBar tab title={text.tabs.updates} />}>
-      {photos.length === 0 && <Nothing title={text.updates.none} />}
+      {photos.length === 0 && <Nothing picture title={text.updates.none} />}
       {photos.map((photo) => (
         <PhotoRow key={photo.id} photo={photo} title={photo.project} onRetry={() => retry(photo.id)} />
       ))}
