@@ -8,17 +8,17 @@ export type Attention = Due & { kind: 'collect' | 'pay' };
 
 const total = (list: Due[]) => list.reduce((sum, one) => sum + one.amount, 0);
 
-// GET /api/reports/dashboard-v2
+// The same lists as Money and Projects, so the totals always match. Home also opens when the photos cannot load.
 export async function getHome() {
-  const [projects, collect, pay, photos] = await Promise.all([getProjects(), getToCollect(), getToPay(), getPhotos()]);
+  const [projects, collect, pay, photos] = await Promise.all([getProjects(), getToCollect(), getToPay(), getPhotos().catch(() => [])]);
   const attention: Attention[] = [...collect.map((one) => ({ ...one, kind: 'collect' as const })), ...pay.map((one) => ({ ...one, kind: 'pay' as const }))]
     .filter((one) => one.dueOn && daysUntil(one.dueOn) <= 0) // late or today
     .sort((a, b) => a.dueOn!.localeCompare(b.dueOn!));
   return {
     company: me()?.company ?? '',
-    projects: projects.length,
-    collect: { amount: total(collect), people: collect.length },
-    pay: { amount: total(pay), people: pay.length },
+    running: projects.filter((one) => one.status === 'in_progress').length,
+    collect: { amount: total(collect), people: new Set(collect.map((one) => one.name + one.phone)).size },
+    pay: { amount: total(pay), bills: pay.length },
     attention: attention.slice(0, 3),
     photos: photos.slice(0, 2),
   };

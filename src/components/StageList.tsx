@@ -8,8 +8,8 @@ import { box, colors, space } from '@/theme';
 export function StageList({ stages }: { stages: Stage[] }) {
   return (
     <View style={box}>
-      {stages.map(({ name, state }, i) => (
-        <View key={name} style={[styles.row, i > 0 && styles.line]}>
+      {stages.map(({ id, name, state }, i) => (
+        <View key={id} style={[styles.row, i > 0 && styles.line]}>
           <View style={[styles.mark, styles[state]]}>{state === 'done' && <CheckIcon size={16} color={colors.white} weight="bold" />}</View>
           <Text size={state === 'now' ? 'strong' : 'body'} style={{ flex: 1 }}>
             {name}

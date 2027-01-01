@@ -76,7 +76,7 @@ function DueCard({ due: { id, name, phone, project, amount, dueOn }, collecting 
           <Button title={words.whatsapp} label={`${words.whatsapp}, ${name}`} kind="smallGreen" onPress={() => openWhatsApp(message, phone)} />
         </View>
         <View style={{ flex: 1 }}>
-          <Button title={collecting ? words.received : words.payNow} label={`${collecting ? words.received : words.payNow}, ${name}`} kind="smallMain" onPress={() => router.push(collecting ? `/payment?project=${id}` : `/pay-supplier?bill=${id}`)} />
+          <Button title={collecting ? words.received : words.payNow} label={`${collecting ? words.received : words.payNow}, ${name}`} kind="smallMain" onPress={() => router.push(collecting ? `/payment?from=${id}` : `/pay-supplier?bill=${id}`)} />
         </View>
       </View>
     </View>

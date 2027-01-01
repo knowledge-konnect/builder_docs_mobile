@@ -44,7 +44,7 @@ export default function AddExpense() {
   const [projects, suppliers] = data;
   const project = projects.find((one) => one.id === chosen) ?? projects[0];
   const later = paid === 'later';
-  const missing = !amount ? text.needAmount : !type ? words.needType : later && !supplierId && words.needSupplier;
+  const missing = !project ? text.work.none : !amount ? text.needAmount : !type ? words.needType : later && !supplierId && words.needSupplier;
   const close = () => {
     showToast(text.saved);
     router.back();
@@ -58,7 +58,7 @@ export default function AddExpense() {
       <Choices label={words.type} options={types} value={type} onChange={setType} />
       <Select label={text.project} options={projects.map(({ id, name }) => ({ value: id, title: name }))} value={project?.id} onChange={setChosen} />
       <Choices label={words.paid} options={paidOptions} value={paid} onChange={setPaid} />
-      {later && <Select label={words.supplier} placeholder={words.choose} options={suppliers.map(({ id, name, place }) => ({ value: id, title: name, note: place }))} value={supplierId} onChange={setSupplierId} />}
+      {later && <Select label={words.supplier} placeholder={suppliers.length ? words.choose : text.people.none} options={suppliers.map(({ id, name, place }) => ({ value: id, title: name, note: place }))} value={supplierId} onChange={setSupplierId} />}
       <DayPicker label={text.date} value={date} onChange={setDate} />
       <Field label={text.noteOptional} placeholder={words.noteExample} value={note} onChangeText={setNote} maxLength={200} />
     </Screen>

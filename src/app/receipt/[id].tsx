@@ -25,7 +25,8 @@ export default function ReceiptPage() {
   if (!receipt || failed) return <Loading failed={failed} retry={load} />;
   const { customer, phone, project, amount, paidBy, date, left, extra } = receipt;
   const pending = extra ? words.extraWords(rupees(extra)) : left ? words.leftWords(rupees(left)) : words.allPaid;
-  const share = () => openWhatsApp(words.message(customer, rupees(amount), project, fullDay(date), pending, me()?.company ?? ''), phone);
+  const company = me()?.company ?? '';
+  const share = () => openWhatsApp(project ? words.message(customer, rupees(amount), project, fullDay(date), pending, company) : words.messageNoProject(customer, rupees(amount), fullDay(date), pending, company), phone);
   return (
     <Screen
       header={<TopBar title={words.title} />}
@@ -43,7 +44,7 @@ export default function ReceiptPage() {
       <Facts
         facts={[
           [words.from, customer],
-          [text.project, project],
+          [text.project, project || text.noProject],
           [words.paidBy, text.paidBy[paidBy]],
           [text.date, fullDay(date)],
           extra ? [words.extra, rupees(extra)] : [words.left, rupees(left)],

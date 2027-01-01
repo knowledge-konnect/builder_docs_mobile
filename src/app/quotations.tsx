@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { getQuotations } from '@/api/quotations';
 import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
+import { Nothing } from '@/components/Nothing';
 import { Pill } from '@/components/Pill';
 import { Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
@@ -10,13 +11,14 @@ import { text } from '@/en';
 import { rupees } from '@/format';
 import { useLoad } from '@/useLoad';
 
-const tones = { draft: 'plain', sent: 'soon', accepted: 'good' } as const;
+const tones = { Draft: 'plain', Generated: 'soon', Sent: 'soon', Accepted: 'good', Rejected: 'late', Expired: 'late', Completed: 'good', Cancelled: 'plain' } as const;
 
 export default function Quotations() {
   const { data: quotations, failed, load, pull } = useLoad(getQuotations);
   if (!quotations || failed) return <Loading failed={failed} retry={load} />;
   return (
     <Screen pull={pull} header={<TopBar title={text.more.quotations.title} />}>
+      {quotations.length === 0 && <Nothing picture title={text.quotations.none} />}
       <List
         rows={quotations.map(({ id, number, customer, amount, status }) => ({
           key: id,
