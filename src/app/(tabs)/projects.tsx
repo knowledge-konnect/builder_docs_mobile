@@ -14,8 +14,8 @@ import { colors } from '@/theme';
 import { useLoad } from '@/useLoad';
 
 export default function Projects() {
-  const { data: projects, failed, load, pull } = useLoad(getProjects);
-  if (!projects || failed) return <Loading failed={failed} retry={load} />;
+  const { data: projects, failed, load, pull } = useLoad(getProjects, 'projects');
+  if (!projects || failed) return <Loading failed={failed} retry={load} tab title={text.projects.title} look="cards" />;
   return (
     <Screen inTabs pull={pull} header={<TopBar tab title={text.projects.title} note={text.home.running(projects.filter((one) => one.status === 'in_progress').length)} />}>
       {projects.length === 0 && <Nothing picture title={text.work.none} />}

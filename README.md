@@ -40,7 +40,7 @@ If GitHub cannot build, use [codemagic.io](https://codemagic.io): open this app,
 | `src/components` | Parts used by the screens |
 | `src/api` | The only place that gets or saves data. Each function names its API address. |
 | `src/api/client.ts` | Calls the server: login, tokens, trying again, and saving money only once |
-| `src/saved.ts` | What is kept on the phone, such as photos that are not sent yet |
+| `src/saved.ts` | What is kept on the phone: photos that are not sent yet, and the last answer of the main screens, so they open at once |
 | `src/en.ts` | All words shown in the app |
 | `src/theme.ts` | Colours, spacing and fonts, the same as the web app |
 
@@ -49,6 +49,8 @@ If GitHub cannot build, use [codemagic.io](https://codemagic.io): open this app,
 - Totals and balances come from `src/api`. Screens only show them.
 - One screen does one job.
 - Save money with `saveMoney`, so it is saved only once when the internet drops.
+- A new page for the owner goes in `ownerPages` in `src/app/_layout.tsx`, so staff cannot open it.
+- A list that can become long uses `ListScreen`, and `Loading` gets the same `title` as the page.
 - New words go in `src/en.ts`, not in a screen.
 - Staff screens never ask for amounts. Hiding them is not enough: the API must not send them.
 

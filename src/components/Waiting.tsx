@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { onWaiting } from '@/api/client';
+import { Dots } from '@/components/Dots';
 import { Text } from '@/components/Text';
 import { text } from '@/en';
 import { colors, space } from '@/theme';
@@ -14,7 +15,7 @@ export function Waiting() {
   if (!waiting) return null;
   return (
     <View accessibilityLiveRegion="polite" style={[styles.strip, { paddingTop: top + space.s }]}>
-      <ActivityIndicator color={colors.white} />
+      <Dots color={colors.white} />
       <Text size="small" color={colors.white}>
         {text.connecting}
       </Text>

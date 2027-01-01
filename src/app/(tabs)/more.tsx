@@ -1,22 +1,47 @@
 import { type Href, router } from 'expo-router';
-import { Text } from '@/components/Text';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { type BadgeTone, IconBadge } from '@/components/IconBadge';
 import { List } from '@/components/List';
 import { LogOut } from '@/components/LogOut';
 import { Screen } from '@/components/Screen';
+import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
-import { FileTextIcon, type Icon, TranslateIcon, TruckIcon, UserIcon, UsersThreeIcon } from '@/icons';
-import { colors } from '@/theme';
+import { ChartBarIcon, ClockCounterClockwiseIcon, FileTextIcon, GearSixIcon, HardHatIcon, type Icon, PackageIcon, ReceiptIcon, TranslateIcon, UserIcon, UsersThreeIcon } from '@/icons';
+import { box, colors, space } from '@/theme';
 
 const words = text.more;
 
-const link = (href: Href, icon: Icon, item: { title: string; note: string }) => ({ key: item.title, ...item, icon, onPress: () => router.push(href) });
+type Item = { title: string; note: string };
+
+const tiles: { href: Href; icon: Icon; tone?: BadgeTone; item: Item }[] = [
+  { href: '/quotations', icon: FileTextIcon, item: words.quotations },
+  { href: '/invoices', icon: ReceiptIcon, tone: 'green', item: words.invoices },
+  { href: '/history', icon: ClockCounterClockwiseIcon, tone: 'green', item: words.history },
+  { href: '/reports', icon: ChartBarIcon, item: words.reports },
+  { href: '/customers', icon: UsersThreeIcon, tone: 'navy', item: words.customers },
+  { href: '/suppliers', icon: PackageIcon, tone: 'navy', item: words.suppliers },
+];
+
+const link = (href: Href, icon: Icon, item: Item) => ({ key: item.title, ...item, icon, onPress: () => router.push(href) });
 
 export default function More() {
   return (
     <Screen inTabs header={<TopBar tab title={text.tabs.more} />}>
-      <List rows={[link('/customers', UsersThreeIcon, words.customers), link('/suppliers', TruckIcon, words.suppliers), link('/quotations', FileTextIcon, words.quotations), link('/team', UserIcon, words.team)]} />
-      <List rows={[link('/account', UserIcon, words.account), { key: 'language', title: words.language, icon: TranslateIcon, right: <Text color={colors.muted}>{words.english}</Text> }]} />
+      <View style={styles.tiles}>
+        {tiles.map(({ href, icon, tone, item }) => (
+          <Pressable key={item.title} accessibilityRole="button" onPress={() => router.push(href)} style={({ pressed }) => [styles.tile, pressed && { backgroundColor: colors.soft, transform: [{ scale: 0.98 }] }]}>
+            <IconBadge icon={icon} tone={tone} />
+            <View>
+              <Text size="strong">{item.title}</Text>
+              <Text size="small" color={colors.muted}>
+                {item.note}
+              </Text>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      <List rows={[link('/settings', GearSixIcon, words.settings), link('/team', HardHatIcon, words.team), link('/account', UserIcon, words.account), { key: 'language', title: words.language, icon: TranslateIcon, right: <Text color={colors.muted}>{words.english}</Text> }]} />
       <Text size="small" color={colors.muted} style={{ textAlign: 'center' }}>
         {words.website}
       </Text>
@@ -24,3 +49,8 @@ export default function More() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.m },
+  tile: { ...box, flexGrow: 1, flexBasis: '45%', gap: space.m, padding: 16 },
+});

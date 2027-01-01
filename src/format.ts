@@ -1,13 +1,24 @@
 import { daysUntil } from '@/dates';
 import { text } from '@/en';
 
-export const rupees = (amount: number) => '₹' + amount.toLocaleString('en-IN');
+// With paise only when there are any: ₹1,18,000 or ₹1,18,000.60
+export function rupees(amount: number) {
+  const rounded = Math.round(amount * 100) / 100;
+  return '₹' + rounded.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(rounded) ? 0 : 2, maximumFractionDigits: 2 });
+}
+
+// ₹50 K, ₹2 L or ₹1 Cr, for a chart
+export function shortRupees(amount: number) {
+  const size = amount >= 1e7 ? ([1e7, ' Cr'] as const) : amount >= 1e5 ? ([1e5, ' L'] as const) : amount >= 1000 ? ([1000, ' K'] as const) : ([1, ''] as const);
+  return `₹${Math.round((amount / size[0]) * 10) / 10}${size[1]}`;
+}
 
 const monthName = (day: string) => text.months[Number(day.slice(5, 7)) - 1];
 
 // These take API days: 2027-01-05
 export const monthYear = (day: string) => `${monthName(day)} ${day.slice(0, 4)}`;
 export const fullDay = (day: string) => `${Number(day.slice(8))} ${monthName(day)} ${day.slice(0, 4)}`;
+export const dayWithYear = (day: string) => `${shortDay(day)} ${day.slice(0, 4)}`;
 export const shortDay = (day: string) => `${Number(day.slice(8))} ${monthName(day).slice(0, 3)}`;
 
 // 10:20 AM today, or 5 Jan

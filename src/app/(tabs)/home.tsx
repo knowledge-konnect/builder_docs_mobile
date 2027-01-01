@@ -18,7 +18,7 @@ const words = text.home;
 
 export default function Home() {
   const { data: home, oldFrom, failed, load, pull } = useLoad(getHome, 'home');
-  if (!home || failed) return <Loading failed={failed} retry={load} />;
+  if (!home || failed) return <Loading failed={failed} retry={load} look="home" />;
   return (
     <Screen
       inTabs

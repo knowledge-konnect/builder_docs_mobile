@@ -9,8 +9,8 @@ import { showToast } from '@/toast';
 import { useLoad } from '@/useLoad';
 
 export default function MyUpdates() {
-  const { data: photos, failed, load, pull } = useLoad(getMyPhotos);
-  if (!photos || failed) return <Loading failed={failed} retry={load} />;
+  const { data: photos, failed, load, pull } = useLoad(getMyPhotos, 'updates');
+  if (!photos || failed) return <Loading failed={failed} retry={load} tab title={text.tabs.updates} look="cards" />;
   const retry = (id: string) =>
     sendAgain(id).then(
       () => (showToast(text.photo.sent), load()),

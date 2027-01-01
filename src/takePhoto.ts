@@ -18,6 +18,16 @@ export async function takePhoto() {
   }
 }
 
+// A logo as it is, because making it smaller here could turn a clear background black
+export async function chooseLogo() {
+  try {
+    const picked = (await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 })).assets?.[0];
+    return picked && { uri: picked.uri, png: picked.mimeType === 'image/png' || /\.png$/i.test(picked.fileName ?? picked.uri) };
+  } catch {
+    showToast(text.photo.noGallery);
+  }
+}
+
 // The phone's own photo picker needs no permission
 export async function choosePhoto() {
   try {

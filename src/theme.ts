@@ -20,6 +20,8 @@ export const colors = {
   green: '#226C4E',
   amber: '#79500F',
   red: '#973A3A',
+  chartIn: '#27835D', // bars: money in and money out. Also different for colour-blind people.
+  chartOut: '#B98A3E',
 };
 
 export const status = {
@@ -38,7 +40,7 @@ export const space = { xs: 4, s: 8, m: 12, l: 20, xl: 32 };
 
 export const maxWidth = 600; // on a tablet the screens stay in the middle
 
-export const radius = { s: 6, m: 10, l: 12 };
+export const radius = { s: 8, m: 12, l: 18 };
 
 // A white box on the page
 export const box = {

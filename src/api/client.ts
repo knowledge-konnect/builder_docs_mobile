@@ -208,10 +208,23 @@ const loading = new Map<string, Promise<unknown>>();
 
 // Home needs the same list for more than one thing. Calls for it at the same time share one request.
 export function get<T>(path: string): Promise<T> {
-  const same = loading.get(path) ?? loggedIn<T>(() => sendPatiently(path)).finally(() => loading.delete(path));
-  loading.set(path, same);
-  return same as Promise<T>;
+  const same = loading.get(path);
+  if (same) return same as Promise<T>;
+  const mine: Promise<T> = loggedIn<T>(() => sendPatiently(path)).finally(() => {
+    if (loading.get(path) === mine) loading.delete(path);
+  });
+  loading.set(path, mine);
+  return mine;
 }
+
+// When this phone last changed something on the server. What was loaded before that is old.
+let changedAt = Date.now();
+export const lastChange = () => changedAt;
+const changing = <T>(send: () => Promise<T>) =>
+  send().finally(() => {
+    changedAt = Date.now();
+    loading.clear(); // what is loading now is from before this change
+  });
 
 let unanswered: { save: string; key: string } | undefined;
 
@@ -221,19 +234,24 @@ export async function saveMoney<T>(path: string, body: unknown): Promise<T> {
   const key = unanswered?.save === same ? unanswered.key : newId();
   unanswered = { save: same, key };
   try {
-    return await loggedIn<T>(() => sendPatiently(path, { method: 'POST', body, headers: { 'Idempotency-Key': key } }));
+    return await changing(() => loggedIn<T>(() => sendPatiently(path, { method: 'POST', body, headers: { 'Idempotency-Key': key } })));
   } catch (error) {
     if (error instanceof ApiError) unanswered = undefined; // the API said no, so nothing was saved
     throw error;
-  } finally {
-    loading.clear(); // what is loading now is from before this save
   }
 }
 
 // Any other POST. Sent once, so without internet it fails at once.
-export const post = <T>(path: string, body: unknown) => loggedIn<T>(() => sendOnce(path, { method: 'POST', body }));
+export const post = <T>(path: string, body: unknown) => changing(() => loggedIn<T>(() => sendOnce(path, { method: 'POST', body })));
 
-export const put = <T>(path: string, body: unknown) => loggedIn<T>(() => sendOnce(path, { method: 'PUT', body }));
+export const put = <T>(path: string, body: unknown) => changing(() => loggedIn<T>(() => sendOnce(path, { method: 'PUT', body })));
+
+// The company's new name, for the screens and messages
+export function renameCompany(company: string) {
+  if (!session) return;
+  session = { ...session, company };
+  save('session', session);
+}
 
 // POST /api/password-reset/request: sends an email with a link to choose a new password
 export async function askNewPassword(email: string) {
