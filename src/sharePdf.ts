@@ -1,12 +1,11 @@
 import { File, Paths } from 'expo-file-system';
-import { printToFileAsync } from 'expo-print';
 import { shareAsync } from 'expo-sharing';
+import { getFile } from '@/api/client';
 
-// Makes a PDF from a page and opens the phone's share list, with WhatsApp in it
-export async function sharePdf(page: string, name: string) {
-  const { uri } = await printToFileAsync({ html: page, margins: { top: 36, right: 36, bottom: 36, left: 36 } });
-  const named = new File(Paths.cache, `${name.replace(/[^\p{L}\p{N}]+/gu, '-')}.pdf`);
-  if (named.exists) named.delete();
-  await new File(uri).move(named);
-  await shareAsync(named.uri, { mimeType: 'application/pdf', dialogTitle: name });
+// Gets the PDF, the same one the website makes, and opens the phone's share list with WhatsApp in it
+export async function sharePdf(kind: 'quotations' | 'invoices' | 'receipts', id: string, name: string) {
+  const pdf = await getFile(`/${kind}/${id}/pdf`);
+  const file = new File(Paths.cache, `${name.replace(/[^\p{L}\p{N}]+/gu, '-')}.pdf`);
+  await file.write(pdf);
+  await shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: name });
 }

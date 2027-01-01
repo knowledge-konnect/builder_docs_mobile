@@ -34,3 +34,6 @@ export { ClockCounterClockwiseIcon } from 'phosphor-react-native/src/icons/Clock
 export { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix';
 export { HardHatIcon } from 'phosphor-react-native/src/icons/HardHat';
 export { PackageIcon } from 'phosphor-react-native/src/icons/Package';
+export { BriefcaseIcon } from 'phosphor-react-native/src/icons/Briefcase';
+export { HandshakeIcon } from 'phosphor-react-native/src/icons/Handshake';
+export { PencilSimpleIcon } from 'phosphor-react-native/src/icons/PencilSimple';

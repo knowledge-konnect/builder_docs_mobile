@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BackButton } from '@/components/BackButton';
 import { Text } from '@/components/Text';
 import { colors, space } from '@/theme';
 
-// The same navy top on every screen. A tab has no back button.
-export function TopBar({ title, note, tab = false }: { title: string; note?: string; tab?: boolean }) {
+// The same navy top on every screen. A tab has no back button. right is one more button, like edit.
+export function TopBar({ title, note, tab = false, right }: { title: string; note?: string; tab?: boolean; right?: ReactNode }) {
   return (
     <View style={[styles.bar, tab && { paddingLeft: space.l }]}>
       {!tab && <BackButton />}
@@ -18,6 +19,7 @@ export function TopBar({ title, note, tab = false }: { title: string; note?: str
           </Text>
         )}
       </View>
+      {right}
     </View>
   );
 }

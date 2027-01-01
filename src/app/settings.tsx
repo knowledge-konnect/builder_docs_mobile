@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { type Company, type CompanyDetails, getCompany, saveCompany } from '@/api/company';
 import { Button } from '@/components/Button';
+import { Choices } from '@/components/Choices';
 import { Field } from '@/components/Field';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
@@ -23,6 +24,10 @@ import { useSave } from '@/useSave';
 
 const words = text.settings;
 const title = text.more.settings.title;
+const yesNo = [
+  { value: 'yes', title: text.invoice.yes },
+  { value: 'no', title: text.invoice.no },
+] as const;
 
 export default function Settings() {
   const { data: company, failed, load } = useLoad(getCompany);
@@ -54,12 +59,15 @@ function Form({ company }: { company: Company }) {
     account_number: company.account_number ?? '',
     ifsc: company.ifsc ?? '',
     logo_url: company.logo_url ?? '',
+    city: company.city ?? '',
+    state: company.state ?? 'Andhra Pradesh', // what PDFs show until another one is saved
   }));
   const [now, setNow] = useState(before);
+  const [showBank, setShowBank] = useState(company.show_bank_on_pdf ?? false);
   const [tried, setTried] = useState(false);
   const saving = useSave();
   const names = Object.keys(before) as (keyof CompanyDetails)[];
-  const changed = names.some((name) => now[name] !== before[name]);
+  const changed = names.some((name) => now[name] !== before[name]) || showBank !== (company.show_bank_on_pdf ?? false);
   // What was saved on the website and not changed here is not checked again
   const wrong = (name: keyof CompanyDetails) => (name === 'name' || now[name] !== before[name]) && rules[name]?.(now[name].trim(), (company.pan_number ?? '').trim().toUpperCase()) === false;
   const someWrong = names.some(wrong);
@@ -87,7 +95,7 @@ function Form({ company }: { company: Company }) {
     setTried(true);
     if (someWrong) return;
     saving.run(
-      () => saveCompany(now),
+      () => saveCompany(now, showBank),
       () => {
         showToast(text.saved);
         router.back();
@@ -109,6 +117,8 @@ function Form({ company }: { company: Company }) {
       <Field {...field('phone', (typed) => digits(typed).slice(-10))} keyboardType="phone-pad" />
       <Field {...field('email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
       <Field {...field('address')} autoCapitalize="words" />
+      <Field {...field('city')} autoCapitalize="words" />
+      <Field {...field('state')} autoCapitalize="words" />
       <Field {...field('gst_number', capitals)} autoCapitalize="characters" autoCorrect={false} maxLength={15} />
       <Section title={words.pay}>
         <View style={{ gap: space.l }}>
@@ -117,6 +127,7 @@ function Form({ company }: { company: Company }) {
           <Field {...field('account_name')} autoCapitalize="words" />
           <Field {...field('account_number', digits)} keyboardType="number-pad" maxLength={18} />
           <Field {...field('ifsc', capitals)} autoCapitalize="characters" autoCorrect={false} maxLength={11} />
+          <Choices label={words.showBank} options={yesNo} value={showBank ? 'yes' : 'no'} onChange={(value) => setShowBank(value === 'yes')} />
         </View>
       </Section>
     </Screen>

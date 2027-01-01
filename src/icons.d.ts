@@ -1,5 +1,8 @@
 export {
   type Icon,
+  BriefcaseIcon,
+  HandshakeIcon,
+  PencilSimpleIcon,
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
   ChartBarIcon,
