@@ -1,5 +1,6 @@
 import type { Icon } from '@/icons';
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import { Dots } from '@/components/Dots';
 import { Text } from '@/components/Text';
 import { colors, radius, space } from '@/theme';
 
@@ -26,7 +27,7 @@ export function Button({ title, label = title, onPress, kind = 'main', icon: Ico
       onPress={() => onPress()}
       style={({ pressed }) => [styles.base, styles[kind], disabled && kind === 'main' && styles.off, pressed && styles.pressed]}
     >
-      {busy ? <ActivityIndicator color={color} /> : Icon && <Icon size={24} color={color} />}
+      {busy ? <Dots color={color} /> : Icon && <Icon size={24} color={color} weight="duotone" duotoneOpacity={0.3} />}
       <Text size="strong" color={color} style={{ flexShrink: 1 }}>
         {title}
       </Text>

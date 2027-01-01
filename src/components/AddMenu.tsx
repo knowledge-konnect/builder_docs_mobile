@@ -1,5 +1,6 @@
 import { type Href, router } from 'expo-router';
 import { View } from 'react-native';
+import type { BadgeTone } from '@/components/IconBadge';
 import { List } from '@/components/List';
 import { Sheet } from '@/components/Sheet';
 import { text } from '@/en';
@@ -8,11 +9,11 @@ import { space } from '@/theme';
 
 const words = text.addMenu;
 
-const items: { title: string; note: string; icon: Icon; href: Href }[] = [
-  { ...words.payment, icon: HandCoinsIcon, href: '/payment' },
-  { ...words.expense, icon: ReceiptIcon, href: '/expense' },
-  { ...words.supplier, icon: TruckIcon, href: '/pay-supplier' },
-  { ...words.photo, icon: CameraIcon, href: '/photo' },
+const items: { title: string; note: string; icon: Icon; tone?: BadgeTone; href: Href }[] = [
+  { ...words.payment, icon: HandCoinsIcon, tone: 'green', href: '/payment' },
+  { ...words.expense, icon: ReceiptIcon, tone: 'red', href: '/expense' },
+  { ...words.supplier, icon: TruckIcon, tone: 'red', href: '/pay-supplier' },
+  { ...words.photo, icon: CameraIcon, tone: 'navy', href: '/photo' },
   { ...words.quotation, icon: FileTextIcon, href: '/new-quotation' },
   { ...words.project, icon: BuildingsIcon, href: '/new-project' },
 ];

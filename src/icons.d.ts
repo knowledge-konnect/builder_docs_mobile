@@ -1,5 +1,12 @@
 export {
   type Icon,
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  ChartBarIcon,
+  ClockCounterClockwiseIcon,
+  GearSixIcon,
+  HardHatIcon,
+  PackageIcon,
   ArrowLeftIcon,
   BuildingsIcon,
   CameraIcon,

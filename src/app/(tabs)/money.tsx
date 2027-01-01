@@ -27,8 +27,8 @@ const getMoney = () => Promise.all([getToCollect(), getToPay()]);
 
 export default function Money() {
   const { show = 'collect' } = useLocalSearchParams<{ show?: 'collect' | 'pay' }>();
-  const { data, failed, load, pull } = useLoad(getMoney);
-  if (!data || failed) return <Loading failed={failed} retry={load} />;
+  const { data, failed, load, pull } = useLoad(getMoney, 'money');
+  if (!data || failed) return <Loading failed={failed} retry={load} tab title={words.title} look="cards" />;
   const collecting = show === 'collect';
   const list = data[collecting ? 0 : 1];
   return (

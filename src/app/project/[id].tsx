@@ -18,6 +18,7 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees } from '@/format';
+import { ClockCounterClockwiseIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 import { useLoad } from '@/useLoad';
 
@@ -25,7 +26,7 @@ const words = text.projectPage;
 
 export default function ProjectPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getProject(id), getPhotos(id), getPlan(id).catch(() => ({ stages: [], nextSteps: [] }))]), [id]));
+  const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getProject(id), getPhotos(id), getPlan(id).catch(() => ({ stages: [], nextSteps: [] }))]), [id]), `project ${id}`, false);
   if (!data || failed) return <Loading failed={failed} retry={load} />;
   const [project, photos, plan] = data;
   return (
@@ -51,6 +52,8 @@ export default function ProjectPage() {
         <Money title={words.received} amount={project.received} color={colors.green} />
         <Money title={words.spent} amount={project.spent} />
       </View>
+
+      <Button title={words.history} kind="small" icon={ClockCounterClockwiseIcon} onPress={() => router.push(`/history?project=${id}&name=${encodeURIComponent(project.name)}`)} />
 
       {plan.nextSteps.length > 0 && <NextSteps steps={plan.nextSteps} projectId={id} reload={load} />}
       {plan.stages.length > 0 && <PaymentPlan payments={plan.stages} projectId={id} />}

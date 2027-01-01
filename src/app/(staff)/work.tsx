@@ -15,7 +15,7 @@ const words = text.work;
 
 export default function MyWork() {
   const { data: work, failed, load, pull } = useLoad(getMyWork, 'work');
-  if (!work || failed) return <Loading failed={failed} retry={load} />;
+  if (!work || failed) return <Loading failed={failed} retry={load} tab title={text.tabs.work} look="cards" />;
   return (
     <Screen inTabs pull={pull} header={<TopBar tab title={text.tabs.work} note={`${me()?.name}, ${me()?.company}`} />}>
       {work.length === 0 && <Nothing picture title={words.none} />}

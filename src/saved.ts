@@ -1,30 +1,48 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Small things kept on the phone: who is logged in, the last Home, and photos that could not be sent.
-// Read once when the app starts, so screens can use it at once.
-const key = 'saved';
+// Small things kept on the phone: who is logged in, the last answer of the main screens, and photos that
+// could not be sent. Read once when the app starts, so screens can use it at once.
+// Each thing has its own key, so saving one does not write the others again.
+const prefix = 'saved.';
 let all: Record<string, unknown> = {};
 
-const write = () => AsyncStorage.setItem(key, JSON.stringify(all)).catch(() => {});
+const unsent = (name: string) => name.startsWith('unsent ');
+const write = (name: string, value: unknown) => (value === undefined ? AsyncStorage.removeItem(prefix + name) : AsyncStorage.setItem(prefix + name, JSON.stringify(value))).catch(() => {});
 
 export async function loadSaved() {
   try {
-    all = JSON.parse((await AsyncStorage.getItem(key)) ?? '{}');
+    await moveOld();
+    const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(prefix));
+    for (const [key, value] of await AsyncStorage.multiGet(keys)) {
+      try {
+        if (value) all[key.slice(prefix.length)] = JSON.parse(value);
+      } catch {
+        // one broken thing does not stop the others
+      }
+    }
   } catch {
-    all = {}; // the app also works without it
+    // the app also works without it
   }
+}
+
+// Earlier test apps kept everything under one key
+async function moveOld() {
+  const old = await AsyncStorage.getItem('saved');
+  if (!old) return;
+  await AsyncStorage.multiSet(Object.entries(JSON.parse(old)).map(([name, value]) => [prefix + name, JSON.stringify(value)]));
+  await AsyncStorage.removeItem('saved');
 }
 
 export const getSaved = <T>(name: string) => all[name] as T | undefined;
 
-export function save(name: string, value: unknown) {
+// keep: false is only until the app closes
+export function save(name: string, value: unknown, keep = true) {
   if (value === undefined) delete all[name];
   else all[name] = value;
-  write();
+  if (keep) write(name, value);
 }
 
 // At log out. Photos that were not sent stay: they belong to one email and show again when that person logs in.
 export function clearSaved() {
-  all = Object.fromEntries(Object.entries(all).filter(([name]) => name.startsWith('unsent ')));
-  write();
+  for (const name of Object.keys(all).filter((name) => !unsent(name))) save(name, undefined);
 }
