@@ -2,7 +2,7 @@
 
 For small builders and contractors, and their site staff. Built with Expo (React Native) and TypeScript, the same way as the FlatLedger mobile app.
 
-**Now:** all screens work with sample data, which is gone when the app closes. Nothing is saved or sent yet. Next, each file in `src/api` moves to the BuilderDocs API.
+It uses the same server and database as the BuilderDocs website, so both show the same data.
 
 ## Open it on your phone
 
@@ -12,7 +12,19 @@ For small builders and contractors, and their site staff. Built with Expo (React
 
 If the phone cannot connect, stop it and run `npm start -- --tunnel`.
 
-On the login screen, tap **Try as owner** or **Try as staff**.
+Log in with your website email and password. To try it without changing real data, use a test company.
+
+## The server
+
+The app calls `https://construction-management-x567.onrender.com`. To use another server, make a file `.env` with its address and start the app again:
+
+```
+EXPO_PUBLIC_API_URL=http://192.168.1.5:4000
+```
+
+The server sleeps when nobody uses it. The first screen can then take a minute, and the app says so.
+
+Site photos need the server's `/api/mobile/...` addresses (branch `mobile-api` of `construction_management`). Without them the owner's part still works, but photos and the staff part do not.
 
 ## Test it without a computer (Android)
 
@@ -27,7 +39,8 @@ If GitHub cannot build, use [codemagic.io](https://codemagic.io): open this app,
 | `src/app` | Screens. Each file is one screen. `(tabs)` is for the owner, `(staff)` for staff. |
 | `src/components` | Parts used by the screens |
 | `src/api` | The only place that gets or saves data. Each function names its API address. |
-| `src/api/sample.ts` | The sample data. Delete it when every function uses the API. |
+| `src/api/client.ts` | Calls the server: login, tokens, trying again, and saving money only once |
+| `src/saved.ts` | What is kept on the phone, such as photos that are not sent yet |
 | `src/en.ts` | All words shown in the app |
 | `src/theme.ts` | Colours, spacing and fonts, the same as the web app |
 
@@ -35,6 +48,7 @@ If GitHub cannot build, use [codemagic.io](https://codemagic.io): open this app,
 
 - Totals and balances come from `src/api`. Screens only show them.
 - One screen does one job.
+- Save money with `saveMoney`, so it is saved only once when the internet drops.
 - New words go in `src/en.ts`, not in a screen.
 - Staff screens never ask for amounts. Hiding them is not enough: the API must not send them.
 

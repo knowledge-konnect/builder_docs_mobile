@@ -28,15 +28,17 @@ export default function ProjectPage() {
   return (
     <Screen
       pull={pull}
-      header={<TopBar title={project.name} note={`${project.customer}, ${project.place}`} />}
+      header={<TopBar title={project.name} note={[project.customer, project.place].filter(Boolean).join(', ')} />}
       footer={
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
             <Button title={words.addExpense} kind="outline" onPress={() => router.push(`/expense?project=${id}`)} />
           </View>
-          <View style={{ flex: 1 }}>
-            <Button title={words.addPayment} onPress={() => router.push(`/payment?project=${id}`)} />
-          </View>
+          {project.customerId !== '' && (
+            <View style={{ flex: 1 }}>
+              <Button title={words.addPayment} onPress={() => router.push(`/payment?from=${id}`)} />
+            </View>
+          )}
         </View>
       }
     >
@@ -54,7 +56,7 @@ export default function ProjectPage() {
           </View>
           <Text size="small">{text.percentDone(project.percent)}</Text>
         </View>
-        <StageList stages={project.stages} />
+        {project.stages.length > 0 && <StageList stages={project.stages} />}
       </Section>
 
       <Section title={words.photos} link={words.addPhoto} onLink={() => router.push(`/photo?project=${id}`)}>

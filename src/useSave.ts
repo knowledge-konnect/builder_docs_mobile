@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ApiError } from '@/api/client';
 import { text } from '@/en';
 
 export type Saving = { busy: boolean; problem: string };
@@ -12,8 +13,9 @@ export function useSave() {
     setSaving({ busy: true, problem: '' });
     try {
       after(await work());
-    } catch {
-      setSaving({ busy: false, problem });
+    } catch (error) {
+      // The API's own words say best what is wrong
+      setSaving({ busy: false, problem: (error instanceof ApiError && error.message) || problem });
     }
   }
 

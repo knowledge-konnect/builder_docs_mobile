@@ -12,9 +12,11 @@ export function WorkCard({ work, note, stage, onPress, children }: PropsWithChil
     <>
       <View>
         <Text size="heading">{work.name}</Text>
-        <Text size="small" color={colors.muted}>
-          {note}
-        </Text>
+        {note !== '' && (
+          <Text size="small" color={colors.muted}>
+            {note}
+          </Text>
+        )}
       </View>
       <View style={{ gap: space.s }}>
         <View style={styles.row}>

@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { sendPhoto } from '@/api/photos';
-import { getMyWork } from '@/api/projects';
+import { getMyWork, stageNow } from '@/api/projects';
 import { Button } from '@/components/Button';
 import { Choices } from '@/components/Choices';
 import { Field } from '@/components/Field';
@@ -15,6 +15,7 @@ import { SitePicture } from '@/components/SitePicture';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
+import { newId } from '@/newId';
 import { CameraIcon, ImagesIcon } from '@/icons';
 import { box, colors, radius, space } from '@/theme';
 import { choosePhoto, takePhoto } from '@/takePhoto';
@@ -23,6 +24,7 @@ import { useLoad } from '@/useLoad';
 import { useSave } from '@/useSave';
 
 const words = text.photo;
+const other = 'other';
 
 // For the owner and for staff. Uses the project list without amounts.
 export default function AddPhoto() {
@@ -30,23 +32,26 @@ export default function AddPhoto() {
   const { data: projects, failed, load } = useLoad(getMyWork);
   const [chosen, setChosen] = useState(asked);
   const [stageChosen, setStage] = useState<string>();
+  const [id] = useState(newId); // the same photo sent again keeps its id
   const [uri, setUri] = useState('');
   const [note, setNote] = useState('');
   const saving = useSave();
   if (!projects || failed) return <Loading failed={failed} retry={load} />;
 
   const project = projects.find((one) => one.id === chosen) ?? projects[0];
-  const stage = stageChosen ?? project?.stage ?? words.other; // the work going on now
+  const stages = project?.stages ?? [];
+  const stageId = stageChosen ?? stageNow(stages)?.id ?? other; // the work going on now
+  const stage = stages.find((one) => one.id === stageId)?.name ?? words.other;
   // The work before this one, this one, the next one, and other
-  const now = project?.stages.findIndex((one) => one.state === 'now') ?? 0;
-  const near = project?.stages.slice(Math.max(0, now - 1), now + 2).map((one) => one.name) ?? [];
+  const now = stages.findIndex((one) => one.state !== 'done');
+  const near = stages.slice(Math.max(0, now - 1), now + 2);
 
   const pick = async (get: () => Promise<string | undefined>) => setUri((await get()) ?? uri);
-  const close = () => {
-    showToast(words.sent);
+  const close = (result: 'sent' | 'kept') => {
+    showToast(words[result]);
     router.back();
   };
-  const send = () => project && saving.run(() => sendPhoto({ projectId: project.id, stage, note: note.trim(), uri }), close, words.failed);
+  const send = () => project && saving.run(() => sendPhoto({ id, projectId: project.id, project: project.name, stageId: stageId === other ? undefined : stageId, stage, note: note.trim(), uri }), close, words.failed);
 
   return (
     <Screen header={<TopBar title={words.title} />} footer={<SaveFooter saving={saving} title={words.send} missing={!uri && words.need} onPress={send} />}>
@@ -78,7 +83,7 @@ export default function AddPhoto() {
           setStage(undefined);
         }}
       />
-      <Choices label={words.stage} options={[...near, words.other].map((name) => ({ value: name, title: name }))} value={stage} onChange={setStage} />
+      <Choices label={words.stage} options={[...near.map((one) => ({ value: one.id, title: one.name })), { value: other, title: words.other }]} value={stageId} onChange={setStage} />
       <Field label={text.noteOptional} placeholder={words.noteExample} value={note} onChangeText={setNote} maxLength={200} />
     </Screen>
   );

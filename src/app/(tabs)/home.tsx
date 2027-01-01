@@ -16,7 +16,7 @@ import { useLoad } from '@/useLoad';
 const words = text.home;
 
 export default function Home() {
-  const { data: home, failed, load, pull } = useLoad(getHome);
+  const { data: home, oldFrom, failed, load, pull } = useLoad(getHome, 'home');
   if (!home || failed) return <Loading failed={failed} retry={load} />;
   return (
     <Screen
@@ -31,13 +31,13 @@ export default function Home() {
                 {home.company}
               </Text>
               <Text size="small" color={colors.onNavy}>
-                {words.running(home.projects)}
+                {[words.running(home.running), oldFrom && words.updated(when(oldFrom))].filter(Boolean).join(', ')}
               </Text>
             </View>
           </View>
           <View style={styles.row}>
             <Total title={words.collect} amount={home.collect.amount} note={words.customers(home.collect.people)} onPress={() => router.navigate('/money?show=collect')} />
-            <Total title={words.pay} amount={home.pay.amount} note={words.bills(home.pay.people)} onPress={() => router.navigate('/money?show=pay')} />
+            <Total title={words.pay} amount={home.pay.amount} note={words.bills(home.pay.bills)} onPress={() => router.navigate('/money?show=pay')} />
           </View>
         </View>
       }

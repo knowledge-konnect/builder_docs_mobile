@@ -1,0 +1,216 @@
+import { deleteToken, readToken, saveToken } from '@/api/token';
+import { text } from '@/en';
+import { newId } from '@/newId';
+import { clearSaved, getSaved, save } from '@/saved';
+
+const server = process.env.EXPO_PUBLIC_API_URL ?? 'https://construction-management-x567.onrender.com';
+
+// The API said no, with a message for the person
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+// No answer: the internet is off, or the server is still waking up
+export class ConnectionError extends Error {}
+
+// The API's company roles. An admin sees the same as the owner.
+export type Role = 'owner' | 'admin' | 'staff';
+export type Session = { name: string; email: string; role: Role; company: string; newPassword: boolean };
+
+let session: Session | undefined;
+let accessToken = '';
+export const me = () => session;
+
+let loggedOut = () => {};
+export const onLoggedOut = (listener: () => void) => {
+  loggedOut = listener;
+};
+
+let showWaiting: (waiting: boolean) => void = () => {};
+export const onWaiting = (listener: typeof showWaiting) => {
+  showWaiting = listener;
+};
+
+const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000));
+
+type Request = { method?: string; body?: unknown; headers?: Record<string, string> };
+type Answer = { status: number; json: any };
+
+async function sendOnce(path: string, { method = 'GET', body, headers }: Request = {}): Promise<Answer> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 90_000);
+  try {
+    const answer = await fetch(`${server}/api${path}`, {
+      method,
+      headers: {
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: stop.signal,
+    });
+    // While the server wakes up, the answer is a web page and not JSON, so this fails too
+    return { status: answer.status, json: JSON.parse(await answer.text()) };
+  } catch {
+    throw new ConnectionError();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// 429: too many requests in one minute. REQUEST_IN_PROGRESS: the first try of the same save is still running.
+const isBusy = ({ status, json }: Answer) => status === 429 || json.code === 'REQUEST_IN_PROGRESS';
+
+// The server sleeps when nobody uses it and needs up to a minute to wake. So this tries again for
+// 90 seconds. Use it only where sending the same thing twice does no harm.
+async function sendPatiently(path: string, request?: Request): Promise<Answer> {
+  const started = Date.now();
+  const slow = setTimeout(() => showWaiting(true), 5000);
+  try {
+    while (true) {
+      const late = Date.now() - started > 90_000;
+      try {
+        const answer = await sendOnce(path, request);
+        if (late || !isBusy(answer)) return answer;
+      } catch (error) {
+        if (late) throw error;
+      }
+      await wait(3);
+    }
+  } finally {
+    clearTimeout(slow);
+    showWaiting(false);
+  }
+}
+
+// The API's own words say best what is wrong. A broken server (500) has none for the person.
+function read<T>({ status, json }: Answer): T {
+  if (status < 400) return json as T;
+  throw new ApiError((status < 500 || status === 503) && typeof json.error === 'string' ? json.error : '', status);
+}
+
+const wake = () => sendPatiently('/health');
+
+type Tokens = { token: string; refreshToken: string | null };
+
+async function keep({ token, refreshToken }: Tokens) {
+  accessToken = token;
+  if (refreshToken) await saveToken(refreshToken);
+}
+
+type LoginAnswer = Tokens & { user: { email: string; fullName: string | null; mustChangePassword: boolean } };
+
+// POST /api/login, then GET /api/company for the company and the role in it
+export async function start(email: string, password: string) {
+  await wake();
+  const login = await sendOnce('/login', { method: 'POST', body: { email, password } });
+  if (login.status === 401) throw new ApiError(text.login.wrong, 401);
+  if (login.status === 429) throw new ApiError(text.login.tooMany, 429);
+  const { user, ...tokens } = read<LoginAnswer>(login);
+  await keep(tokens);
+  const { company } = await get<{ company: { name: string; callerRole: Role } | null }>('/company');
+  if (!company) {
+    // A customer or an investor, or an owner who has not added the company on the website yet
+    await endSession();
+    throw new ApiError(text.login.noCompany, 403);
+  }
+  session = { name: user.fullName ?? user.email, email: user.email, role: company.callerRole, company: company.name, newPassword: user.mustChangePassword };
+  save('session', session);
+  return session;
+}
+
+// Opens the app without waiting for the server: the first call gets the access token
+export async function resume() {
+  session = (await readToken()) ? getSaved<Session>('session') : undefined;
+  return session;
+}
+
+let renewing: Promise<boolean> | undefined;
+
+// A new access token from the saved refresh token. False when the person has to log in.
+// A refresh token works only once, so the server is woken first and the token is sent once.
+function renew() {
+  renewing ??= (async () => {
+    const refreshToken = await readToken();
+    if (!refreshToken) return false;
+    await wake();
+    const answer = await sendOnce('/refresh', { method: 'POST', body: { refreshToken } });
+    if (answer.status === 401) return false;
+    await keep(read<Tokens>(answer));
+    return true;
+  })().finally(() => {
+    renewing = undefined;
+  });
+  return renewing;
+}
+
+async function forget() {
+  session = undefined;
+  accessToken = '';
+  clearSaved();
+  await deleteToken();
+}
+
+// The access token ends after 15 minutes, so renew it once and try again
+async function loggedIn<T>(send: () => Promise<Answer>): Promise<T> {
+  const used = accessToken;
+  const answer = used ? await send() : undefined;
+  if (answer && answer.status !== 401) return read(answer);
+  // Another call may have renewed it already
+  if (accessToken !== used || (await renew())) return read(await send());
+  await forget();
+  loggedOut();
+  throw new ApiError('', 401);
+}
+
+const loading = new Map<string, Promise<unknown>>();
+
+// Home needs the same list for more than one thing. Calls for it at the same time share one request.
+export function get<T>(path: string): Promise<T> {
+  const same = loading.get(path) ?? loggedIn<T>(() => sendPatiently(path)).finally(() => loading.delete(path));
+  loading.set(path, same);
+  return same as Promise<T>;
+}
+
+let unanswered: { save: string; key: string } | undefined;
+
+// Saves money. The key lets the API save it only once, also when it is sent again after a lost answer.
+export async function saveMoney<T>(path: string, body: unknown): Promise<T> {
+  const same = path + JSON.stringify(body);
+  const key = unanswered?.save === same ? unanswered.key : newId();
+  unanswered = { save: same, key };
+  try {
+    return await loggedIn<T>(() => sendPatiently(path, { method: 'POST', body, headers: { 'Idempotency-Key': key } }));
+  } catch (error) {
+    if (error instanceof ApiError) unanswered = undefined; // the API said no, so nothing was saved
+    throw error;
+  } finally {
+    loading.clear(); // what is loading now is from before this save
+  }
+}
+
+// Any other POST. Sent once, so without internet it fails at once.
+export const post = <T>(path: string, body: unknown) => loggedIn<T>(() => sendOnce(path, { method: 'POST', body }));
+
+// POST /api/change-password. Renewed first, so 401 can only mean that the current password is wrong.
+export async function changePassword(current: string, next: string) {
+  await renew();
+  const answer = await sendOnce('/change-password', { method: 'POST', body: { currentPassword: current, newPassword: next } });
+  if (answer.status === 401) throw new ApiError(text.newPassword.wrong, 401);
+  read(answer);
+  if (session) session = { ...session, newPassword: false };
+  save('session', session);
+}
+
+// Logs out on this phone at once, even without internet, and tells the server when it can
+export async function endSession() {
+  const refreshToken = await readToken();
+  if (refreshToken) sendOnce('/logout', { method: 'POST', body: { refreshToken } }).catch(() => {});
+  await forget();
+}

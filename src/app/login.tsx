@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { logIn, tryAs } from '@/api/account';
-import { Button } from '@/components/Button';
+import { View } from 'react-native';
+import { logIn } from '@/api/account';
 import { Field, type FieldRef } from '@/components/Field';
 import { PictureScreen } from '@/components/PictureScreen';
 import { SaveFooter } from '@/components/SaveFooter';
@@ -24,13 +23,8 @@ export default function Login() {
   function submit() {
     setTried(true);
     if (!email.trim() || !password) return;
-    saving.run(() => logIn(email.trim()), openFirst, words.failed);
+    saving.run(() => logIn(email.trim(), password), openFirst, words.failed);
   }
-
-  const open = (role: 'owner' | 'staff') => {
-    tryAs(role);
-    openFirst();
-  };
 
   return (
     <PictureScreen picture={<SiteScene />} footer={<SaveFooter saving={saving} title={words.button} onPress={submit} />}>
@@ -42,23 +36,6 @@ export default function Login() {
       </View>
       <Field label={words.email} next={passwordField} value={email} onChangeText={setEmail} error={tried && !email.trim() ? words.needEmail : undefined} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
       <Field ref={passwordField} label={words.password} password value={password} onChangeText={setPassword} error={tried && !password ? words.needPassword : undefined} autoCapitalize="none" autoComplete="current-password" onSubmitEditing={submit} />
-      <View style={{ gap: space.s }}>
-        <Text size="small" color={colors.muted} style={{ textAlign: 'center' }}>
-          {words.test}
-        </Text>
-        <View style={styles.try}>
-          <View style={{ flex: 1 }}>
-            <Button title={words.owner} kind="small" onPress={() => open('owner')} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button title={words.staff} kind="small" onPress={() => open('staff')} />
-          </View>
-        </View>
-      </View>
     </PictureScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  try: { flexDirection: 'row', gap: space.m },
-});
