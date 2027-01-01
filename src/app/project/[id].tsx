@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { getPhotos } from '@/api/photos';
+import { getPhotos, type Photo, sharePhoto } from '@/api/photos';
 import { getPlan } from '@/api/plan';
 import { getProject } from '@/api/projects';
 import { Button } from '@/components/Button';
+import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
 import { NextSteps } from '@/components/NextSteps';
 import { Nothing } from '@/components/Nothing';
@@ -18,8 +19,10 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees } from '@/format';
-import { ClockCounterClockwiseIcon } from '@/icons';
+import { ClockCounterClockwiseIcon, FileTextIcon, WhatsappLogoIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
+import { showToast } from '@/toast';
+import { useSave } from '@/useSave';
 import { useLoad } from '@/useLoad';
 
 const words = text.projectPage;
@@ -27,8 +30,22 @@ const words = text.projectPage;
 export default function ProjectPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getProject(id), getPhotos(id), getPlan(id).catch(() => ({ stages: [], nextSteps: [] }))]), [id]), `project ${id}`, false);
+  const sharing = useSave();
+  const [sharedId, setSharedId] = useState('');
   if (!data || failed) return <Loading failed={failed} retry={load} />;
   const [project, photos, plan] = data;
+  const share = (photo: Photo) => {
+    setSharedId(photo.id);
+    sharing.run(
+      () => sharePhoto(photo.id, !photo.shared),
+      () => {
+        sharing.stop();
+        showToast(photo.shared ? text.hidden : text.shown);
+        load();
+      },
+    );
+  };
+  const name = encodeURIComponent(project.name);
   return (
     <Screen
       pull={pull}
@@ -53,10 +70,16 @@ export default function ProjectPage() {
         <Money title={words.spent} amount={project.spent} />
       </View>
 
-      <Button title={words.history} kind="small" icon={ClockCounterClockwiseIcon} onPress={() => router.push(`/history?project=${id}&name=${encodeURIComponent(project.name)}`)} />
-
       {plan.nextSteps.length > 0 && <NextSteps steps={plan.nextSteps} projectId={id} reload={load} />}
       {plan.stages.length > 0 && <PaymentPlan payments={plan.stages} projectId={id} />}
+
+      <List
+        rows={[
+          ...(project.customerId ? [{ key: 'weekly', title: text.weekly.title, note: words.weeklyNote, icon: WhatsappLogoIcon, onPress: () => router.push(`/weekly?project=${id}`) }] : []),
+          { key: 'documents', title: text.documents.title, note: words.documentsNote, icon: FileTextIcon, onPress: () => router.push(`/documents?project=${id}&name=${name}`) },
+          { key: 'history', title: words.history, note: words.historyNote, icon: ClockCounterClockwiseIcon, onPress: () => router.push(`/history?project=${id}&name=${name}`) },
+        ]}
+      />
 
       <Section title={words.stages}>
         <View style={styles.row}>
@@ -71,8 +94,13 @@ export default function ProjectPage() {
       <Section title={words.photos} link={words.addPhoto} onLink={() => router.push(`/photo?project=${id}`)}>
         <View style={{ gap: space.m }}>
           {photos.length === 0 && <Nothing title={words.noPhotos} />}
+          {sharing.problem !== '' && (
+            <Text color={colors.red} accessibilityLiveRegion="polite">
+              {sharing.problem}
+            </Text>
+          )}
           {photos.map((photo) => (
-            <PhotoRow key={photo.id} photo={photo} title={photo.note || photo.stage} />
+            <PhotoRow key={photo.id} photo={photo} title={photo.note || photo.stage} busy={sharing.busy && sharedId === photo.id} onShare={() => share(photo)} />
           ))}
         </View>
       </Section>
