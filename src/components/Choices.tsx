@@ -11,6 +11,7 @@ type Props<T> = { label?: string; options: readonly { value: T; title: string }[
 function columnsFor(titles: string[]) {
   const longest = Math.max(...titles.map((title) => title.length));
   if (titles.length === 4) return longest <= 6 ? 4 : 2;
+  if (titles.length > 4 && longest > 9) return 2;
   return Math.min(titles.length, 3);
 }
 
