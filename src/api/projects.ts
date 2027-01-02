@@ -9,7 +9,8 @@ import { getSaved } from '@/saved';
 export type Stage = { id: string; name: string; state: 'done' | 'now' | 'next' | 'hold' | 'skip' };
 export type ProjectStatus = 'in_progress' | 'planned' | 'on_hold' | 'completed' | 'cancelled';
 export type Work = { id: string; name: string; place: string; status: ProjectStatus; percent: number; stages: Stage[] };
-export type Project = Work & { customer: string; customerId: string; contract: number; received: number; spent: number; toCollect: number; budget?: number; model?: BusinessModel | null; joint?: boolean };
+// stage is the work going on, or the next one
+export type Project = Work & { stage: string; customer: string; customerId: string; contract: number; received: number; spent: number; toCollect: number; budget?: number; model?: BusinessModel | null; joint?: boolean };
 
 type StageRow = { id: string; name: string; status: StageStatus };
 export type StageStatus = 'pending' | 'in_progress' | 'completed' | 'on_hold' | 'skipped';
@@ -26,7 +27,7 @@ type ProjectRow = {
   business_model: BusinessModel | null;
   development_arrangement: 'self' | 'joint_development' | null;
 };
-type Dashboard = { dashboard: { projectSummaries: { projectId: string; collected: number; expenses: number; netOutstanding: number }[] } };
+type Dashboard = { dashboard: { projectSummaries: { projectId: string; collected: number; expenses: number; netOutstanding: number }[] }; projectProgress: { projectId: string; currentStageName: string | null }[] };
 
 const states: Record<StageStatus, Stage['state']> = { completed: 'done', in_progress: 'now', pending: 'next', on_hold: 'hold', skipped: 'skip' };
 const toStages = (rows: StageRow[]) => rows.map(({ id, name, status }): Stage => ({ id, name, state: states[status] ?? 'next' }));
@@ -49,10 +50,14 @@ const byStatus = (a: { status: string }, b: { status: string }) => order.indexOf
 export const getProjects = async () => (await getEveryProject()).filter((one) => one.status !== 'cancelled');
 export const getCancelled = async () => (await getEveryProject()).filter((one) => one.status === 'cancelled');
 
-// GET /api/projects, with the totals of GET /api/reports/dashboard-v2
+// The website's dashboard. Home needs more of it, and one path means one request for both.
+export const dashboardPath = '/reports/dashboard-full';
+
+// GET /api/projects, with the totals of the dashboard
 async function getEveryProject(): Promise<Project[]> {
-  const [{ projects }, { dashboard }] = await Promise.all([get<{ projects: ProjectRow[] }>('/projects'), get<Dashboard>('/reports/dashboard-v2')]);
+  const [{ projects }, { dashboard, projectProgress }] = await Promise.all([get<{ projects: ProjectRow[] }>('/projects'), get<Dashboard>(dashboardPath)]);
   const totals = new Map(dashboard.projectSummaries.map((one) => [one.projectId, one]));
+  const stages = new Map(projectProgress.map((one) => [one.projectId, one.currentStageName]));
   return projects
     .sort(byStatus)
     .map((one) => {
@@ -63,6 +68,7 @@ async function getEveryProject(): Promise<Project[]> {
         place: one.site_address || one.customers?.city || '',
         status: one.status as ProjectStatus,
         percent: one.progress_percent ?? 0,
+        stage: stages.get(one.id) ?? '',
         stages: [], // only the project's own page has them
         customer: one.customers?.name ?? '',
         customerId: one.customer_id ?? '',
@@ -79,7 +85,7 @@ async function getEveryProject(): Promise<Project[]> {
 
 // The project as the list or Home showed it, so its page opens at once
 export function getListed(id: string) {
-  const lists = [getSaved<{ data: Project[] }>('projects')?.data, getSaved<{ data: { projects: Project[] } }>('home-3')?.data.projects];
+  const lists = [getSaved<{ data: Project[] }>('projects')?.data, getSaved<{ data: { projects: Project[] } }>('home-4')?.data.projects];
   return lists.flatMap((list) => list ?? []).find((one) => one.id === id);
 }
 

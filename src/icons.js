@@ -49,3 +49,4 @@ export { KeyIcon } from 'phosphor-react-native/src/icons/Key';
 export { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingGlass';
 export { PlusCircleIcon } from 'phosphor-react-native/src/icons/PlusCircle';
 export { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
+export { FlagIcon } from 'phosphor-react-native/src/icons/Flag';

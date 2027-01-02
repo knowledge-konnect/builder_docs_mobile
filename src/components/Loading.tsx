@@ -9,7 +9,7 @@ import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { WarningCircleIcon, WifiSlashIcon } from '@/icons';
 import { isStill } from '@/motion';
-import { box, colors, gradients, radius, space } from '@/theme';
+import { box, colors, radius, space } from '@/theme';
 
 type Look = 'home' | 'list' | 'cards' | 'page';
 type Props = { failed: Problem | boolean; retry: () => void; title?: string; tab?: boolean; look?: Look };
@@ -50,6 +50,7 @@ function Shapes({ look }: { look: Look }) {
   return (
     <View accessible accessibilityLabel={text.loading} style={styles.body}>
       <Animated.View style={{ gap: space.l, padding: space.l, opacity: shown }}>
+        {look === 'home' && <Card />}
         {(look === 'home' || look === 'page') && <Bar width="45%" height={18} />}
         {look === 'page' && <Card />}
         {look === 'cards' ? [0, 1, 2, 3].map((one) => <Card key={one} />) : <Rows many={look === 'list' ? 8 : 4} />}
@@ -100,7 +101,7 @@ function Card() {
   );
 }
 
-// Home has its company and totals in the navy part
+// Home has its company in the navy part
 function HomeTop() {
   const quiet = { backgroundColor: `${colors.white}1F` };
   return (
@@ -108,10 +109,6 @@ function HomeTop() {
       <View style={styles.row}>
         <View style={[quiet, { width: 44, height: 44, borderRadius: radius.m }]} />
         <View style={[styles.shape, quiet, { width: '50%', height: 16 }]} />
-      </View>
-      <View style={styles.row}>
-        <View style={[quiet, styles.total]} />
-        <View style={[quiet, styles.total]} />
       </View>
     </View>
   );
@@ -125,6 +122,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   line: { minHeight: 64, paddingHorizontal: 16, borderTopWidth: 1, borderColor: colors.line },
   photo: { flex: 1, height: 130, borderRadius: radius.l },
-  top: { gap: space.l, padding: space.l, paddingTop: space.m, backgroundImage: gradients.home, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
-  total: { flex: 1, height: 96, borderRadius: radius.l },
+  top: { paddingHorizontal: space.l, paddingBottom: space.s, minHeight: 64, justifyContent: 'center' },
 });

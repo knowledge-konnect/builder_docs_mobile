@@ -34,7 +34,6 @@ export const status = {
 
 export const gradients = {
   navy: 'linear-gradient(180deg, #172127 0%, #1E2A32 30%, #33454F 60%, #8C6B38 100%)', // behind the login picture
-  home: 'linear-gradient(180deg, #1E2A32 20%, #33454F 100%)', // starts in the colour behind the clock
 };
 
 export const space = { xs: 4, s: 8, m: 12, l: 20, xl: 32 };
