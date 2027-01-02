@@ -62,6 +62,17 @@ export async function getPayers(): Promise<Payer[]> {
   return [...withProject.map((one) => payer(one.customerId, one.name, one.id)), ...withoutProject.map((id) => payer(id, text.noProject))];
 }
 
+export type Advance = { id: string; amount: number };
+
+// What the customer paid and no invoice uses yet, oldest first. Money for a project pays only that project's invoices.
+export async function getAdvances(customerId: string, projectId: string | null): Promise<Advance[]> {
+  const { receipts } = await get<{ receipts: ReceiptRow[] }>('/receipts');
+  return receipts
+    .filter((one) => !one.voidedAt && one.customerId === customerId && one.unallocatedAmount > 0 && (!one.projectId || one.projectId === projectId))
+    .sort((a, b) => a.receivedDate.localeCompare(b.receivedDate))
+    .map((one) => ({ id: one.id, amount: one.unallocatedAmount }));
+}
+
 // The id is the payer's
 export const getToCollect = async (): Promise<Due[]> => (await getPayers()).filter((one) => one.amount > 0).sort(byDay);
 

@@ -128,14 +128,14 @@ export default function ProjectPage() {
         ]}
       />
 
-      <Section title={words.stages}>
+      <Section title={words.stages} link={text.stage.add} onLink={() => router.push(`/new-stage?project=${id}`)}>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
             <ProgressBar percent={project.percent} />
           </View>
           <Text size="small">{text.percentDone(project.percent)}</Text>
         </View>
-        {project.stages.length > 0 && <StageList stages={project.stages} />}
+        {project.stages.length > 0 && <StageList stages={project.stages} onPress={(stage) => router.push(`/new-stage?project=${id}&edit=${stage}`)} />}
       </Section>
 
       <Section title={words.photos} link={words.addPhoto} onLink={() => router.push(`/photo?project=${id}`)}>

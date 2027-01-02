@@ -1,23 +1,24 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { Stage } from '@/api/projects';
 import { Text } from '@/components/Text';
 import { text } from '@/en';
-import { CheckIcon } from '@/icons';
+import { CaretRightIcon, CheckIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 
-export function StageList({ stages }: { stages: Stage[] }) {
+export function StageList({ stages, onPress }: { stages: Stage[]; onPress: (id: string) => void }) {
   return (
-    <View style={box}>
+    <View style={[box, { overflow: 'hidden' }]}>
       {stages.map(({ id, name, state }, i) => (
-        <View key={id} style={[styles.row, i > 0 && styles.line]}>
-          <View style={[styles.mark, styles[state]]}>{state === 'done' && <CheckIcon size={16} color={colors.white} weight="bold" />}</View>
+        <Pressable key={id} accessibilityRole="button" onPress={() => onPress(id)} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.soft }]}>
+          <View style={[styles.mark, state === 'hold' || state === 'skip' ? styles.next : styles[state]]}>{state === 'done' && <CheckIcon size={16} color={colors.white} weight="bold" />}</View>
           <Text size={state === 'now' ? 'strong' : 'body'} style={{ flex: 1 }}>
             {name}
           </Text>
           <Text size="small" color={colors.muted}>
             {text.projectPage.state[state]}
           </Text>
-        </View>
+          <CaretRightIcon size={18} color={colors.muted} />
+        </Pressable>
       ))}
     </View>
   );
