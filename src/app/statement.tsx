@@ -19,7 +19,7 @@ import { openWhatsApp } from '@/contact';
 import { today } from '@/dates';
 import { text } from '@/en';
 import { dayWithYear, rupees } from '@/format';
-import { ArrowDownLeftIcon, FileTextIcon, WhatsappLogoIcon } from '@/icons';
+import { ArrowDownLeftIcon, InvoiceIcon, WhatsappLogoIcon } from '@/icons';
 import { colors } from '@/theme';
 import { useLoad } from '@/useLoad';
 
@@ -74,7 +74,7 @@ export default function StatementPage() {
 
 const toRow = ({ type, id, date, reference, debit, credit, balance, voided }: Entry): Row => ({
   key: `${type} ${id}`,
-  icon: type === 'invoice' ? FileTextIcon : ArrowDownLeftIcon,
+  icon: type === 'invoice' ? InvoiceIcon : ArrowDownLeftIcon,
   tone: type === 'invoice' ? undefined : 'green',
   title: type === 'invoice' ? words.invoice : words.payment,
   note: [reference, dayWithYear(date)].filter(Boolean).join('\n'),

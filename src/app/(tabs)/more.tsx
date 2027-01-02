@@ -8,8 +8,8 @@ import { Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
-import { BriefcaseIcon, BuildingsIcon, ChartBarIcon, ClockCounterClockwiseIcon, FileTextIcon, GearSixIcon, HandshakeIcon, HardHatIcon, type Icon, PackageIcon, ReceiptIcon, TranslateIcon, UserIcon, UsersThreeIcon } from '@/icons';
-import { box, colors, space } from '@/theme';
+import { BriefcaseIcon, ChartBarIcon, ClockCounterClockwiseIcon, FileTextIcon, GearSixIcon, HandshakeIcon, HardHatIcon, type Icon, InvoiceIcon, KeyIcon, TranslateIcon, TruckIcon, UserIcon, UsersThreeIcon } from '@/icons';
+import { box, colors, fonts, space } from '@/theme';
 import { useLoad } from '@/useLoad';
 
 const words = text.more;
@@ -18,17 +18,17 @@ type Item = { title: string; note: string };
 
 const tiles: { href: Href; icon: Icon; tone?: BadgeTone; item: Item }[] = [
   { href: '/quotations', icon: FileTextIcon, item: words.quotations },
-  { href: '/invoices', icon: ReceiptIcon, tone: 'green', item: words.invoices },
+  { href: '/invoices', icon: InvoiceIcon, tone: 'green', item: words.invoices },
   { href: '/history', icon: ClockCounterClockwiseIcon, tone: 'green', item: words.history },
   { href: '/reports', icon: ChartBarIcon, item: words.reports },
   { href: '/customers', icon: UsersThreeIcon, tone: 'navy', item: words.customers },
-  { href: '/suppliers', icon: PackageIcon, tone: 'navy', item: words.suppliers },
+  { href: '/suppliers', icon: TruckIcon, tone: 'navy', item: words.suppliers },
   { href: '/investors', icon: HandshakeIcon, tone: 'navy', item: words.investors },
   { href: '/office', icon: BriefcaseIcon, tone: 'red', item: words.office },
 ];
 
 // Only for a company that builds flats to sell
-const bookings: (typeof tiles)[number] = { href: '/bookings', icon: BuildingsIcon, tone: 'green', item: words.bookings };
+const bookings: (typeof tiles)[number] = { href: '/bookings', icon: KeyIcon, tone: 'green', item: words.bookings };
 const getModels = async () => (await getCompany()).enabled_business_models ?? [];
 
 const link = (href: Href, icon: Icon, item: Item) => ({ key: item.title, ...item, icon, onPress: () => router.push(href) });
@@ -40,15 +40,14 @@ export default function More() {
     <Screen inTabs header={<TopBar tab title={text.tabs.more} />}>
       <View style={styles.tiles}>
         {shown.map(({ href, icon, tone, item }) => (
-          <Pressable key={item.title} accessibilityRole="button" onPress={() => router.push(href)} style={({ pressed }) => [styles.tile, pressed && { backgroundColor: colors.soft, transform: [{ scale: 0.98 }] }]}>
-            <IconBadge icon={icon} tone={tone} />
-            <View>
-              <Text size="strong">{item.title}</Text>
-              <Text size="small" color={colors.muted}>
-                {item.note}
+          <View key={item.title} style={styles.place}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${item.title}. ${item.note}`} onPress={() => router.push(href)} style={({ pressed }) => [styles.tile, pressed && { backgroundColor: colors.soft, transform: [{ scale: 0.98 }] }]}>
+              <IconBadge icon={icon} tone={tone} />
+              <Text size="small" style={styles.name}>
+                {item.title}
               </Text>
-            </View>
-          </Pressable>
+            </Pressable>
+          </View>
         ))}
       </View>
       <List rows={[link('/settings', GearSixIcon, words.settings), link('/team', HardHatIcon, words.team), link('/account', UserIcon, words.account), { key: 'language', title: words.language, icon: TranslateIcon, right: <Text color={colors.muted}>{words.english}</Text> }]} />
@@ -58,6 +57,8 @@ export default function More() {
 }
 
 const styles = StyleSheet.create({
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.m },
-  tile: { ...box, flexGrow: 1, flexBasis: '45%', gap: space.m, padding: 16 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', margin: -space.xs },
+  place: { width: '33.33%', padding: space.xs },
+  tile: { ...box, flexGrow: 1, minHeight: 104, alignItems: 'center', gap: space.s, paddingVertical: 14, paddingHorizontal: space.xs },
+  name: { textAlign: 'center', fontFamily: fonts.semibold },
 });

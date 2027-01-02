@@ -13,14 +13,14 @@ const total = (list: Due[]) => list.reduce((sum, one) => sum + one.amount, 0);
 // The same lists as Money and Projects, so the totals always match. Home also opens when the photos or the guide cannot load.
 export async function getHome() {
   const [projects, collect, pay, photos, guide, missing] = await Promise.all([getProjects(), getToCollect(), getToPay(), getPhotos().catch(() => []), getGuide().catch(() => undefined), getMissing().catch(() => [])]);
-  const attention: Attention[] = [...collect.map((one) => ({ ...one, kind: 'collect' as const })), ...pay.map((one) => ({ ...one, kind: 'pay' as const }))]
+  const attention: Attention[] = [...collect.list.map((one) => ({ ...one, kind: 'collect' as const })), ...pay.map((one) => ({ ...one, kind: 'pay' as const }))]
     .filter((one) => one.dueOn && daysUntil(one.dueOn) <= 0) // late or today
     .sort((a, b) => a.dueOn!.localeCompare(b.dueOn!));
   return {
     company: me()?.company ?? '',
     count: countWork(projects),
     projects: projects.filter((one) => one.status !== 'completed').slice(0, 2),
-    collect: { amount: total(collect), people: new Set(collect.map((one) => one.name + one.phone)).size },
+    collect: { amount: collect.total, people: collect.people },
     pay: { amount: total(pay), bills: pay.length },
     attention: attention.slice(0, 3),
     photos: photos.slice(0, 2),

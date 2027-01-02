@@ -45,21 +45,18 @@ export default function Home() {
         </View>
       }
     >
-      {home.guide && <StartGuide guide={home.guide} />}
-      <PdfDetails missing={home.missing} />
-
-      <Section title={words.attention}>
-        {home.attention.length ? (
+      {home.attention.length > 0 && (
+        <Section title={words.attention}>
           <List
             rows={home.attention.map(({ kind, id, name, amount, dueOn }) => {
               const due = dueWords(dueOn);
               return { key: kind + id, title: name, note: due.words, noteColor: status[due.tone].text, right: <Text size="strong">{rupees(amount)}</Text>, onPress: () => router.navigate(`/money?show=${kind}`) };
             })}
           />
-        ) : (
-          <Nothing title={words.nothing} />
-        )}
-      </Section>
+        </Section>
+      )}
+      {home.guide && <StartGuide guide={home.guide} />}
+      {home.attention.length === 0 && home.projects.length > 0 && <Nothing title={words.nothing} />}
 
       {home.projects.length > 0 && (
         <Section title={words.projects} link={words.allProjects} onLink={() => router.navigate('/projects')}>
@@ -75,6 +72,8 @@ export default function Home() {
           </View>
         </Section>
       )}
+
+      <PdfDetails missing={home.missing} />
 
       {home.photos.length > 0 && (
         <Section title={words.photos}>

@@ -18,7 +18,7 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees, shortDay } from '@/format';
-import { HandshakeIcon } from '@/icons';
+import { FileTextIcon } from '@/icons';
 import { colors, space } from '@/theme';
 import { showToast } from '@/toast';
 import { tellAdded, useAdded } from '@/useAdded';
@@ -116,7 +116,7 @@ function Form({ data, start }: { data: ProjectFormData; start: Start }) {
     <Screen header={<TopBar title={isNew ? words.title : words.edit} note={isNew ? undefined : opened.form.name} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onPress={save} />}>
       <LeaveGuard when={JSON.stringify(form) !== JSON.stringify(first) && !saving.busy} />
       {isNew && !form.quotationId && fits.length > 0 && (
-        <List rows={fits.slice(0, 3).map((one) => ({ key: one.id, icon: HandshakeIcon, title: words.accepted(one.customer, one.number, rupees(one.amount)), note: words.useIt, noteColor: colors.primaryText, onPress: () => setForm(fill(form, one.id)) }))} />
+        <List rows={fits.slice(0, 3).map((one) => ({ key: one.id, icon: FileTextIcon, title: words.accepted(one.customer, one.number, rupees(one.amount)), note: words.useIt, noteColor: colors.primaryText, onPress: () => setForm(fill(form, one.id)) }))} />
       )}
       <Group>
         <Field {...field('name')} placeholder={words.example} autoCapitalize="words" />

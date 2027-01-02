@@ -8,8 +8,8 @@ import { text } from '@/en';
 // Same names as the API
 export type PaidBy = 'cash' | 'upi' | 'bank_transfer' | 'cheque';
 
-// One customer's money for a project, or one supplier's bill. No due day goes last.
-export type Due = { id: string; name: string; phone: string; project: string; amount: number; dueOn?: string; contactId?: string };
+// One customer's money for a project, or one supplier's bill. No due day goes last. advance is what the customer paid and this project cannot use.
+export type Due = { id: string; name: string; phone: string; project: string; amount: number; dueOn?: string; contactId?: string; advance?: number };
 const byDay = (a: Due, b: Due) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999');
 
 // Who can pay: each project's customer, each buyer of a flat, customers with an invoice that is not for a project, and customers without a project.
@@ -101,8 +101,28 @@ export async function getAdvances(customerId: string, projectId: string | null):
     .map((one) => ({ id: one.id, amount: one.unallocatedAmount }));
 }
 
-// The id is the payer's
-export const getToCollect = async (): Promise<Due[]> => (await getPayers()).filter((one) => one.amount > 0).sort(byDay);
+const paise = (amount: number) => Math.round(amount * 100) / 100;
+
+// What each customer still owes: issued invoices less every advance of the same customer, also one paid for another project, and never below zero.
+// The website's rule (Net outstanding in its BUSINESS_RULES.md), so both show the same total.
+function owedBy(invoices: Invoice[], receipts: ReceiptRow[]) {
+  const owed = new Map<string, number>();
+  for (const one of invoices) if (one.status === 'Issued') owed.set(one.customer_id, (owed.get(one.customer_id) ?? 0) + Math.max(0, one.outstanding_amount));
+  for (const one of receipts) if (!one.voidedAt && one.customerId && owed.has(one.customerId)) owed.set(one.customerId, owed.get(one.customerId)! - one.unallocatedAmount);
+  return new Map([...owed].map(([id, amount]) => [id, paise(Math.max(0, amount))]));
+}
+
+// Money to collect, one row for each customer and project. The id is the payer's.
+// An advance for one project pays only that project's invoices, so the rows can add up to more than total. advance is the difference.
+export async function getToCollect() {
+  const [payers, { invoices }, { receipts }] = await Promise.all([getPayers(), get<{ invoices: Invoice[] }>('/invoices'), get<{ receipts: ReceiptRow[] }>('/receipts')]);
+  const owed = owedBy(invoices, receipts);
+  const rows = payers.filter((one) => one.amount > 0).sort(byDay);
+  const sum = (list: { amount: number }[]) => list.reduce((all, one) => all + one.amount, 0);
+  const list = rows.map((one): Due => ({ ...one, advance: paise(Math.max(0, sum(rows.filter((row) => row.customerId === one.customerId)) - (owed.get(one.customerId) ?? 0))) }));
+  const total = paise([...owed.values()].reduce((all, one) => all + one, 0));
+  return { list, total, advance: paise(Math.max(0, sum(rows) - total)), people: [...owed.values()].filter((one) => one > 0).length };
+}
 
 type Bill = { id: string; supplier_name: string | null; description: string; due_date: string | null; party_id: string | null; project: { name: string } | null; outstandingAmount: number };
 

@@ -23,7 +23,7 @@ export async function getReport() {
   return {
     received: summary.totalCollected,
     spent: summary.totalExpenses,
-    toCollect: sum(collect),
+    toCollect: collect.total,
     toPay: sum(pay),
     months: lastMonths().map((month): Month => ({ month, received: found.get(month)?.collected ?? 0, spent: found.get(month)?.expenses ?? 0 })),
     projects,

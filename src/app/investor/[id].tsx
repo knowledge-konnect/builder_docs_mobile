@@ -16,7 +16,7 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { dayWithYear, rupees } from '@/format';
-import { PencilSimpleIcon, PlusIcon, ProhibitIcon, UsersThreeIcon } from '@/icons';
+import { PencilSimpleIcon, PlusIcon, ProhibitIcon, EyeIcon } from '@/icons';
 import { colors, space } from '@/theme';
 import { showToast } from '@/toast';
 import { useLoad } from '@/useLoad';
@@ -65,7 +65,7 @@ export default function InvestorPage() {
           <Nothing title={words.nothing} />
         )}
       </Section>
-      {one.active && <List rows={[{ key: 'access', title: words.seen, note: text.access.states[one.access], icon: UsersThreeIcon, onPress: () => router.push(`/access?project=${project}`) }]} />}
+      {one.active && <List rows={[{ key: 'access', title: words.seen, note: text.access.states[one.access], icon: EyeIcon, onPress: () => router.push(`/access?project=${project}`) }]} />}
       <Sheet title={words.changeShare} open={sharing} close={() => setSharing(false)}>
         <Share
           investor={one}

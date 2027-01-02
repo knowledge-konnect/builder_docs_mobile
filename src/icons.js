@@ -41,3 +41,9 @@ export { DotsThreeVerticalIcon } from 'phosphor-react-native/src/icons/DotsThree
 export { ProhibitIcon } from 'phosphor-react-native/src/icons/Prohibit';
 export { PlayIcon } from 'phosphor-react-native/src/icons/Play';
 export { PauseIcon } from 'phosphor-react-native/src/icons/Pause';
+export { FolderOpenIcon } from 'phosphor-react-native/src/icons/FolderOpen';
+export { InvoiceIcon } from 'phosphor-react-native/src/icons/Invoice';
+export { KeyIcon } from 'phosphor-react-native/src/icons/Key';
+export { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingGlass';
+export { PlusCircleIcon } from 'phosphor-react-native/src/icons/PlusCircle';
+export { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';

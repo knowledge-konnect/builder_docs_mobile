@@ -7,7 +7,8 @@ export const pageSize = 30;
 // One payment from a customer, or one expense
 export type Entry = { id: string; projectId: string; name: string; project: string; amount: number; date: string; cancelled: boolean; paidBy?: PaidBy | 'other'; left: number; bill: boolean };
 
-const page = (number: number, projectId?: string) => `?page=${number}&limit=${pageSize}${projectId ? `&projectId=${projectId}` : ''}`;
+// Page 0 is everything, for the search
+const page = (number: number, projectId?: string) => `?${[number && `page=${number}&limit=${pageSize}`, projectId && `projectId=${projectId}`].filter(Boolean).join('&')}`;
 
 type ReceiptRow = { id: string; amount: number; receivedDate: string; paymentMethod: PaidBy | 'other'; voidedAt: string | null; project: { name: string } | null; customer: { name: string } | null };
 

@@ -15,8 +15,19 @@ export class ApiError extends Error {
   }
 }
 
-// No answer: the internet is off, or the server is still waking up
-export class ConnectionError extends Error {}
+// No answer that can be used, so nobody knows if something was saved. server is true when the internet works
+// but the server is still waking up, is broken, or took too long.
+export class ConnectionError extends Error {
+  constructor(readonly server: boolean) {
+    super();
+  }
+}
+
+export type Problem = 'offline' | 'server' | 'other';
+export function problemOf(error: unknown): Problem {
+  if (error instanceof ConnectionError) return error.server ? 'server' : 'offline';
+  return error instanceof ApiError && error.status >= 500 ? 'server' : 'other';
+}
 
 // The API's company roles. An admin sees the same as the owner.
 export type Role = 'owner' | 'admin' | 'staff';
@@ -44,6 +55,7 @@ type Answer = { status: number; json: any };
 async function sendOnce(path: string, { method = 'GET', body, headers, file }: Request = {}): Promise<Answer> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 90_000);
+  let answered = false;
   try {
     const answer = await fetch(`${server}/api${path}`, {
       method,
@@ -55,11 +67,12 @@ async function sendOnce(path: string, { method = 'GET', body, headers, file }: R
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: stop.signal,
     });
+    answered = true;
     if (file && answer.ok && answer.headers.get('content-type')?.includes('pdf')) return { status: answer.status, json: new Uint8Array(await answer.arrayBuffer()) };
     // While the server wakes up, the answer is a web page and not JSON, so this fails too
     return { status: answer.status, json: JSON.parse(await answer.text()) };
   } catch {
-    throw new ConnectionError();
+    throw new ConnectionError(answered || stop.signal.aborted);
   } finally {
     clearTimeout(timer);
   }
@@ -69,18 +82,19 @@ async function sendOnce(path: string, { method = 'GET', body, headers, file }: R
 const isBusy = ({ status, json }: Answer) => status === 429 || json.code === 'REQUEST_IN_PROGRESS';
 
 // The server sleeps when nobody uses it and needs up to a minute to wake. So this tries again for
-// 90 seconds. Use it only where sending the same thing twice does no harm.
+// 90 seconds, or for 20 seconds when the internet is off. Use it only where sending the same thing twice does no harm.
 async function sendPatiently(path: string, request?: Request): Promise<Answer> {
   const started = Date.now();
   const slow = setTimeout(() => showWaiting(true), 5000);
   try {
     while (true) {
-      const late = Date.now() - started > 90_000;
+      const tried = Date.now() - started;
+      const late = tried > 90_000;
       try {
         const answer = await sendOnce(path, request);
         if (late || !isBusy(answer)) return answer;
       } catch (error) {
-        if (late) throw error;
+        if (late || (tried > 20_000 && problemOf(error) === 'offline')) throw error;
       }
       await wait(3);
     }
