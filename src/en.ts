@@ -2,7 +2,7 @@ const count = (many: number, one: string, more: string) => `${many} ${many === 1
 
 // Every word the app shows. Telugu later becomes te.ts with the same keys.
 export const text = {
-  opening: 'Your sites and money in one place',
+  opening: 'Construction business hub',
   back: 'Back',
   close: 'Close',
   done: 'Done',
@@ -67,7 +67,7 @@ export const text = {
   tabs: { home: 'Home', projects: 'Projects', add: 'Add', money: 'Money', more: 'More', work: 'My Work', updates: 'My Updates' },
   login: {
     title: 'Log in',
-    body: 'Use the same email and password as the website.',
+    line: 'Every project, every bill, in one place',
     email: 'Email',
     password: 'Password',
     button: 'Log in',

@@ -15,6 +15,8 @@ export {
   HardHatIcon,
   PackageIcon,
   ArrowLeftIcon,
+  EnvelopeSimpleIcon,
+  LockSimpleIcon,
   BuildingsIcon,
   CameraIcon,
   CaretDownIcon,

@@ -1,6 +1,8 @@
 // Only the icons the app uses. Importing them from 'phosphor-react-native' would add all 1,500 to the app.
 // A new icon goes here and in icons.d.ts.
 export { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
+export { EnvelopeSimpleIcon } from 'phosphor-react-native/src/icons/EnvelopeSimple';
+export { LockSimpleIcon } from 'phosphor-react-native/src/icons/LockSimple';
 export { BuildingsIcon } from 'phosphor-react-native/src/icons/Buildings';
 export { CameraIcon } from 'phosphor-react-native/src/icons/Camera';
 export { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
