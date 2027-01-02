@@ -61,7 +61,7 @@ export function Field({ label, error, hint, password = false, icon: Icon, next, 
 }
 
 const styles = StyleSheet.create({
-  box: { minHeight: 56, flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: radius.m, backgroundColor: colors.card },
+  box: { minHeight: 56, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.m, backgroundColor: colors.card },
   input: { flex: 1, minWidth: 0, alignSelf: 'stretch', paddingHorizontal: 16, fontFamily: fonts.regular, fontSize: 16, color: colors.text },
   joined: { flexDirection: 'row', alignItems: 'center' },
   lines: { minHeight: 110, lineHeight: 24, textAlignVertical: 'top' },

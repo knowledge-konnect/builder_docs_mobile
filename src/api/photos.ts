@@ -1,5 +1,5 @@
-import { isStaff, me } from '@/api/account';
-import { ApiError, ConnectionError, get, post, put } from '@/api/client';
+import { me } from '@/api/account';
+import { ApiError, ConnectionError, get, post, problemOf, put } from '@/api/client';
 import { text } from '@/en';
 import { deleteKept, keepFile } from '@/keepFile';
 import { getSaved, save } from '@/saved';
@@ -32,9 +32,14 @@ const unsentName = () => `unsent ${me()?.email}`;
 const getUnsent = () => getSaved<Unsent[]>(unsentName()) ?? [];
 const setUnsent = (list: Unsent[]) => save(unsentName(), list.length ? list : undefined);
 
+const getWaiting = () => getUnsent().map((one): Photo => ({ ...one, by: me()?.name ?? '', state: 'failed' }));
+
+// Of one project
+export const waitingPhotos = (projectId: string) => getWaiting().filter((one) => one.projectId === projectId);
+
 // The person's own photos, with the ones that could not be sent
 export async function getMyPhotos(): Promise<Photo[]> {
-  const waiting = getUnsent().map((one): Photo => ({ ...one, by: me()?.name ?? '', state: 'failed' }));
+  const waiting = getWaiting();
   try {
     const { updates } = await get<{ updates: Row[] }>('/mobile/site-updates?mine=true');
     return [...waiting, ...updates.map(toPhoto)];
@@ -47,13 +52,13 @@ export async function getMyPhotos(): Promise<Photo[]> {
 // POST /api/mobile/site-updates. Saves the photo, stage and note together. The id stops a second copy.
 const send = async ({ id, projectId, stageId, note, uri }: NewPhoto) => post<void>('/mobile/site-updates', { id, projectId, stageId, note, photo: await shrink(uri) });
 
-// Without internet, a staff person's photo is kept in My Updates to send later. The owner has no such page, so the form stays open.
+// Without internet, or while the server does not answer, a photo is kept on this phone and sent later
 export async function sendPhoto(photo: NewPhoto): Promise<'sent' | 'kept'> {
   try {
     await send(photo);
     return 'sent';
   } catch (error) {
-    if (!isStaff() || !(error instanceof ConnectionError)) throw error;
+    if (problemOf(error) === 'other') throw error;
     setUnsent([{ ...photo, uri: await keepFile(photo.uri, `${photo.id}.jpg`), at: new Date().toISOString() }, ...getUnsent()]);
     return 'kept';
   }
@@ -63,6 +68,42 @@ export async function sendAgain(id: string) {
   const photo = getUnsent().find((one) => one.id === id);
   if (!photo) return;
   await send(photo);
+  forgetWaiting(id);
+}
+
+// Also for a photo that can never be sent, because its project is gone
+export function forgetWaiting(id: string) {
+  const photo = getUnsent().find((one) => one.id === id);
   setUnsent(getUnsent().filter((one) => one.id !== id));
-  deleteKept(photo.uri);
+  if (photo) deleteKept(photo.uri);
+}
+
+// For a page that shows photos, to load again after the waiting ones went
+const listeners = new Set<() => void>();
+export function onPhotosSent(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+let sending = false;
+
+// Sends what waits on this phone, oldest first, and gives how many went. Called when the app opens and every minute.
+export async function sendWaiting(): Promise<number> {
+  if (sending || !me()) return 0;
+  sending = true;
+  let sent = 0;
+  try {
+    for (const { id } of [...getUnsent()].reverse()) {
+      try {
+        await sendAgain(id);
+        sent += 1;
+      } catch (error) {
+        if (problemOf(error) !== 'other') break; // still no internet. Any other photo may still go.
+      }
+    }
+  } finally {
+    sending = false;
+  }
+  if (sent > 0) for (const listener of listeners) listener();
+  return sent;
 }

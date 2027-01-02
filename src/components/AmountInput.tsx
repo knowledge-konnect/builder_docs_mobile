@@ -63,7 +63,7 @@ export function AmountInput({ label, value, onChange, autoFocus, ref }: Props) {
 }
 
 const styles = StyleSheet.create({
-  box: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: 16, borderWidth: 1.5, borderColor: colors.fieldBorder, borderRadius: radius.m, backgroundColor: colors.card },
+  box: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.fieldBorder, borderRadius: radius.m, backgroundColor: colors.card },
   joined: { flexDirection: 'row' },
   sign: { position: 'absolute', left: 16, bottom: 8 },
   small: { flex: 1, minWidth: 0, paddingLeft: 32, fontFamily: fonts.regular, fontSize: 16, color: colors.text },

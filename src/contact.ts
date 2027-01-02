@@ -1,6 +1,10 @@
 import { Linking } from 'react-native';
+import { website } from '@/api/access';
 import { text } from '@/en';
 import { showToast } from '@/toast';
+
+// A page of the website: Privacy or Terms
+export const openPage = (page: 'privacy' | 'terms') => open(`${website}/${page}`);
 
 const open = (address: string) => Linking.openURL(address).catch(() => showToast(text.cannotOpen, true));
 

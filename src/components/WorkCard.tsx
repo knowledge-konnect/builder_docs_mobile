@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Work } from '@/api/projects';
+import { Press } from '@/components/Press';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Text } from '@/components/Text';
 import { text } from '@/en';
@@ -33,13 +34,13 @@ export function WorkCard({ work, note, stage, onPress, children }: PropsWithChil
   // Without onPress it is not a button, so a button inside it works
   if (!onPress) return <View style={styles.card}>{words}</View>;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.soft }]}>
+    <Press accessibilityRole="button" onPress={onPress} depth={0.985} style={styles.card}>
       {words}
-    </Pressable>
+    </Press>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { ...box, gap: space.m, padding: 16 },
+  card: { ...box, gap: 14, padding: 18 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
 });

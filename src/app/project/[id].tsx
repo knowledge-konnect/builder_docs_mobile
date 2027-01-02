@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { getPhotos, type Photo, sharePhoto } from '@/api/photos';
+import { forgetWaiting, getPhotos, onPhotosSent, sendAgain, waitingPhotos, type Photo, sharePhoto } from '@/api/photos';
 import { getFlats } from '@/api/flats';
 import { getPlan, type Plan } from '@/api/plan';
 import { getListed, getProject, type Project, setStatus } from '@/api/projects';
 import { Budget } from '@/components/Budget';
 import { Button } from '@/components/Button';
+import { IconButton } from '@/components/IconButton';
 import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
 import { Menu, type MenuItem } from '@/components/Menu';
@@ -22,8 +23,8 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees } from '@/format';
-import { ClockCounterClockwiseIcon, EyeIcon, FolderOpenIcon, HandshakeIcon, KeyIcon, ListIcon, PackageIcon, PauseIcon, PencilSimpleIcon, PlayIcon, PlusCircleIcon, ProhibitIcon, UserIcon, WhatsappLogoIcon, TrendUpIcon } from '@/icons';
-import { box, colors, space } from '@/theme';
+import { CameraIcon, ClockCounterClockwiseIcon, EyeIcon, FolderOpenIcon, HandshakeIcon, KeyIcon, ListIcon, PackageIcon, PauseIcon, PencilSimpleIcon, PlayIcon, PlusCircleIcon, ProhibitIcon, UserIcon, WhatsappLogoIcon, TrendUpIcon } from '@/icons';
+import { box, colors, radius, space } from '@/theme';
 import { showToast } from '@/toast';
 import { useSave } from '@/useSave';
 import { useLoad } from '@/useLoad';
@@ -44,12 +45,14 @@ const getFirst = (id: string): Page | undefined => {
 export default function ProjectPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, partial, failed, load, pull } = useLoad(useCallback(() => getPage(id), [id]), `project ${id}`, false, () => getFirst(id));
+  useEffect(() => onPhotosSent(() => void load()), [load]);
   const sharing = useSave();
   const changing = useSave();
   const [sharedId, setSharedId] = useState('');
   const [allPhotos, setAllPhotos] = useState(false);
   if (!data || failed) return <Loading failed={failed} retry={load} />;
-  const [project, photos, plan, flats] = data;
+  const [project, sent, plan, flats] = data;
+  const photos = [...waitingPhotos(id), ...sent]; // also without internet
   const share = (photo: Photo) => {
     setSharedId(photo.id);
     sharing.run(
@@ -61,6 +64,11 @@ export default function ProjectPage() {
       },
     );
   };
+  const retry = (photo: string) =>
+    sendAgain(photo).then(
+      () => (showToast(text.photo.sent(1)), load()),
+      () => showToast(text.photo.failed, true),
+    );
   const name = encodeURIComponent(project.name);
   const edit = () => router.push(`/new-project?edit=${id}`);
   const change = (status: 'in_progress' | 'on_hold') =>
@@ -102,12 +110,15 @@ export default function ProjectPage() {
       header={<TopBar title={project.name} note={[project.status === 'on_hold' && text.projectStatus.on_hold, project.customer, project.place].filter(Boolean).join(', ')} right={over ? undefined : <Menu items={items} />} />}
       footer={over ? undefined :
         <View style={styles.row}>
+          <View style={styles.camera}>
+            <IconButton icon={CameraIcon} label={words.addPhoto} onPress={() => router.push(`/photo?project=${id}`)} />
+          </View>
           <View style={{ flex: 1 }}>
-            <Button title={words.addExpense} kind="outline" onPress={() => router.push(`/add-expense?project=${id}`)} />
+            <Button title={words.expense} label={words.addExpense} kind="outline" onPress={() => router.push(`/add-expense?project=${id}`)} />
           </View>
           {(project.customerId !== '' || sells) && (
             <View style={{ flex: 1 }}>
-              <Button title={words.addPayment} onPress={() => router.push(`/payment?from=${id}`)} />
+              <Button title={words.payment} label={words.addPayment} onPress={() => router.push(`/payment?from=${id}`)} />
             </View>
           )}
         </View>
@@ -121,10 +132,19 @@ export default function ProjectPage() {
       {over && <Text color={colors.red}>{words.isCancelled}</Text>}
       {first && <List rows={[{ key: 'first', ...first, noteColor: colors.primaryText }]} />}
       <View style={styles.money}>
-        <Money title={words.contract} amount={project.contract} />
-        <Money title={words.toCollect} amount={project.toCollect} color={colors.amber} />
-        <Money title={words.received} amount={project.received} color={colors.green} />
-        <Money title={words.spent} amount={project.spent} />
+        <View>
+          <Text size="small" color={colors.muted}>
+            {words.toCollect}
+          </Text>
+          <Text size="hero" numberOfLines={1} adjustsFontSizeToFit>
+            {rupees(project.toCollect)}
+          </Text>
+        </View>
+        <View style={styles.parts}>
+          <Money title={words.contract} amount={project.contract} />
+          <Money title={words.received} amount={project.received} color={colors.green} />
+          <Money title={words.spent} amount={project.spent} />
+        </View>
       </View>
       {!!project.budget && (
         <View style={[box, { padding: 16 }]}>
@@ -162,7 +182,7 @@ export default function ProjectPage() {
             </Text>
           )}
           {(allPhotos ? photos : photos.slice(0, 3)).map((photo) => (
-            <PhotoRow key={photo.id} photo={photo} title={photo.note || photo.stage} busy={sharing.busy && sharedId === photo.id} onShare={() => share(photo)} />
+            <PhotoRow key={photo.id} photo={photo} title={photo.note || photo.stage} busy={sharing.busy && sharedId === photo.id} {...(photo.state === 'failed' ? { onRetry: () => retry(photo.id), onDelete: () => (forgetWaiting(photo.id), load()) } : { onShare: () => share(photo) })} />
           ))}
           {!allPhotos && photos.length > 3 && <Button title={words.allPhotos(photos.length)} kind="link" onPress={() => setAllPhotos(true)} />}
         </View>
@@ -190,11 +210,11 @@ export default function ProjectPage() {
 
 function Money({ title, amount, color }: { title: string; amount: number; color?: string }) {
   return (
-    <View style={{ width: '50%' }}>
-      <Text size="small" color={colors.muted}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+      <Text size="small" color={colors.muted} style={{ flex: 1 }}>
         {title}
       </Text>
-      <Text size="heading" color={color}>
+      <Text size="strong" color={color}>
         {rupees(amount)}
       </Text>
     </View>
@@ -202,6 +222,8 @@ function Money({ title, amount, color }: { title: string; amount: number; color?
 }
 
 const styles = StyleSheet.create({
-  money: { ...box, flexDirection: 'row', flexWrap: 'wrap', rowGap: space.m, padding: 16 },
+  money: { ...box, gap: 16, padding: 18 },
+  camera: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.m, backgroundColor: colors.card },
+  parts: { gap: 6, paddingTop: 14, borderTopWidth: 1, borderColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
 });

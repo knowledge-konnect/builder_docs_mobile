@@ -5,7 +5,7 @@ import { getBuyers } from '@/api/flats';
 import { getProject } from '@/api/projects';
 import { text } from '@/en';
 
-const website = process.env.EXPO_PUBLIC_WEBSITE_URL ?? 'https://construction-management-sigma.vercel.app';
+export const website = process.env.EXPO_PUBLIC_WEBSITE_URL ?? 'https://construction-management-sigma.vercel.app';
 
 export type Kind = 'customer' | 'investor';
 export type CanSee = { id: string; kind: Kind; name: string; email: string; phone: string; access: Access; contactId?: string };

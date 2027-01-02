@@ -474,6 +474,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   part: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: 16, paddingVertical: space.s },
   partName: { flex: 1, minHeight: 48, justifyContent: 'center' },
-  percent: { width: 92, height: 48, flexDirection: 'row', alignItems: 'center', paddingRight: space.m, borderWidth: 1.5, borderColor: colors.fieldBorder, borderRadius: radius.m },
+  percent: { width: 92, height: 48, flexDirection: 'row', alignItems: 'center', paddingRight: space.m, borderWidth: 1, borderColor: colors.fieldBorder, borderRadius: radius.m },
   percentInput: { flex: 1, minWidth: 0, alignSelf: 'stretch', paddingLeft: space.m, paddingRight: 4, textAlign: 'right', fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
 });

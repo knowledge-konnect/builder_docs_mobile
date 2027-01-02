@@ -11,11 +11,11 @@ const tones = {
 export type BadgeTone = keyof typeof tones;
 
 // A two-colour icon on a soft square, the same in every list. An arrow is bold, because it has no inside to colour.
-export function IconBadge({ icon: Icon, tone = 'gold', size = 44, bold = false }: { icon: Icon; tone?: BadgeTone; size?: number; bold?: boolean }) {
+export function IconBadge({ icon: Icon, tone = 'gold', size = 42, bold = false }: { icon: Icon; tone?: BadgeTone; size?: number; bold?: boolean }) {
   const { ink, fill, back } = tones[tone];
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: radius.m, backgroundColor: back }}>
-      <Icon size={size * 0.58} color={ink} weight={bold ? 'bold' : 'duotone'} duotoneColor={fill} duotoneOpacity={0.45} />
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: back }}>
+      <Icon size={size * 0.54} color={ink} weight={bold ? 'bold' : 'duotone'} duotoneColor={fill} duotoneOpacity={0.45} />
     </View>
   );
 }

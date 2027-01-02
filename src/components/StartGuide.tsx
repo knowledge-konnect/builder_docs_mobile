@@ -67,5 +67,5 @@ const styles = StyleSheet.create({
   row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: 16, paddingVertical: space.s },
   line: { borderTopWidth: 1, borderColor: colors.line },
   mark: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  later: { borderWidth: 1.5, borderColor: colors.border },
+  later: { borderWidth: 1, borderColor: colors.border },
 });

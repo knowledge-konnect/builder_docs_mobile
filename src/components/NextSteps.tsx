@@ -70,5 +70,5 @@ export function NextSteps({ steps, projectId, reload }: { steps: Plan['nextSteps
 
 const styles = StyleSheet.create({
   list: { gap: space.m },
-  step: { ...box, gap: space.m, padding: 16, borderLeftWidth: 4, borderLeftColor: colors.lightGold, borderRadius: radius.l },
+  step: { ...box, gap: space.m, padding: 16, backgroundColor: '#FFFFFF', borderColor: colors.lightGold, borderRadius: radius.l },
 });

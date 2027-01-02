@@ -3,7 +3,7 @@ import { text } from '@/en';
 import { newId } from '@/newId';
 import { clearSaved, getSaved, save } from '@/saved';
 
-const server = process.env.EXPO_PUBLIC_API_URL ?? 'https://construction-management-x567.onrender.com';
+export const server = process.env.EXPO_PUBLIC_API_URL ?? 'https://construction-management-x567.onrender.com';
 
 // The API said no, with a message for the person
 export class ApiError extends Error {

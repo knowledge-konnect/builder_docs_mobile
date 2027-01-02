@@ -11,7 +11,8 @@ export const orderTones: Record<OrderState, Tone> = { draft: 'plain', approved: 
 // A short state in colour: green is fine, yellow is soon or partly, red is late
 export function Pill({ title, tone }: { title: string; tone: Tone }) {
   return (
-    <View style={{ alignSelf: 'flex-start', maxWidth: '100%', paddingHorizontal: space.s, paddingVertical: 2, borderRadius: radius.s, backgroundColor: status[tone].back }}>
+    <View style={{ alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 8, paddingRight: 10, paddingVertical: 2, borderRadius: radius.l, backgroundColor: status[tone].back }}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: status[tone].text }} />
       <Text size="small" maxFontSizeMultiplier={1.1} color={status[tone].text}>
         {title}
       </Text>
