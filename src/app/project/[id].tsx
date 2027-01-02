@@ -141,7 +141,7 @@ export default function ProjectPage() {
           </Text>
         </View>
         <View style={styles.parts}>
-          <Money title={words.contract} amount={project.contract} />
+          {project.contract > 0 && <Money title={words.contract} amount={project.contract} />}
           <Money title={words.received} amount={project.received} color={colors.green} />
           <Money title={words.spent} amount={project.spent} />
         </View>
@@ -164,7 +164,7 @@ export default function ProjectPage() {
       )}
 
       <Section title={words.stages} link={over ? undefined : text.stage.add} onLink={() => router.push(`/new-stage?project=${id}`)}>
-        <View style={styles.row}>
+        <View style={[styles.row, { paddingBottom: space.m }]}>
           <View style={{ flex: 1 }}>
             <ProgressBar percent={project.percent} />
           </View>

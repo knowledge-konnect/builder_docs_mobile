@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
   danger: { borderWidth: 1, borderColor: colors.red, backgroundColor: colors.card },
   link: { minHeight: 48 },
   text: { minHeight: 48, paddingHorizontal: 0 }, // beside a heading
-  missing: { backgroundColor: colors.border }, // says what has to be filled in first
+  missing: { backgroundColor: colors.line }, // says what has to be filled in first
   off: { backgroundColor: colors.line, boxShadow: 'none' },
   pressed: { opacity: 0.88 },
 });

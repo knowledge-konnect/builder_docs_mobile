@@ -656,7 +656,7 @@ export const text = {
   budget: {
     title: 'Budget',
     left: (amount: string) => `${amount} left`,
-    over: (amount: string) => `${amount} over the budget`,
+    over: (amount: string) => `${amount} over`,
     used: (percent: number, budget: string) => `${percent}% of ${budget} spent`,
   },
   weekly: {

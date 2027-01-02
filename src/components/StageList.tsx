@@ -40,7 +40,7 @@ export function StageList({ stages, onPress }: { stages: Stage[]; onPress?: (id:
 }
 
 const styles = StyleSheet.create({
-  row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: 16 },
+  row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: 16, paddingVertical: 10 },
   line: { borderTopWidth: 1, borderColor: colors.line },
   mark: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   done: { backgroundColor: colors.green },
