@@ -6,11 +6,11 @@ import { Sheet } from '@/components/Sheet';
 import { text } from '@/en';
 import { space } from '@/theme';
 
-// Asks before Back throws away what was typed
-export function LeaveGuard({ when }: { when: boolean }) {
+// Asks before Back throws away what was typed. With back, Back goes one step back in the form instead.
+export function LeaveGuard({ when, back }: { when: boolean; back?: () => void }) {
   const [leaving, setLeaving] = useState(false);
   const [leave, setLeave] = useState<() => void>();
-  usePreventRemove(when && !leaving, ({ repeat }) => setLeave(() => repeat));
+  usePreventRemove((when || !!back) && !leaving, ({ repeat }) => (back ? back() : setLeave(() => repeat)));
 
   const stay = () => setLeave(undefined);
   return (

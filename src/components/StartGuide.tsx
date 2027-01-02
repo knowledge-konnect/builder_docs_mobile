@@ -6,7 +6,7 @@ import { ProgressBar } from '@/components/ProgressBar';
 import { Section } from '@/components/Section';
 import { Text } from '@/components/Text';
 import { text } from '@/en';
-import { CaretRightIcon, CheckIcon, FileTextIcon } from '@/icons';
+import { CaretRightIcon, CheckIcon, FlagIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 
 const words = text.guide;
@@ -17,17 +17,15 @@ const steps = [
   { key: 'payment', href: '/payment' },
 ] as const satisfies { key: keyof Guide['done']; href: Href }[];
 
-// The first steps of a new company, until they are done, and accepted quotations that wait for a project
+// The first steps of a new company, until they are done. After two of them only the next one shows, to leave the page for the work.
 export function StartGuide({ guide }: { guide: Guide }) {
   const next = steps.find(({ key }) => !guide.done[key]);
   const [accepted] = guide.readyForProject;
   const done = steps.filter(({ key }) => guide.done[key]).length;
   return (
     <>
-      {guide.readyForProject.length > 0 && (
-        <List rows={guide.readyForProject.map(({ quotationId, customerName }) => ({ key: quotationId, icon: FileTextIcon, title: words.accepted(customerName ?? ''), note: words.create, noteColor: colors.primaryText, onPress: () => router.push(`/new-project?quotation=${quotationId}`) }))} />
-      )}
-      {next && (
+      {next && done >= 2 && <List rows={[{ key: next.key, icon: FlagIcon, title: words[next.key].title, note: words.done(done, steps.length), noteColor: colors.primaryText, onPress: () => router.push(next.key === 'project' && accepted ? `/new-project?quotation=${accepted.quotationId}` : next.href) }]} />}
+      {next && done < 2 && (
         <Section title={words.title}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
             <View style={{ flex: 1 }}>

@@ -43,6 +43,7 @@ export {
   WhatsappLogoIcon,
   WifiSlashIcon,
   XIcon,
+  FlagIcon,
   FolderOpenIcon,
   InvoiceIcon,
   KeyIcon,

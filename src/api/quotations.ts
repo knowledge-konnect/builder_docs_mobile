@@ -5,6 +5,7 @@ import { getTypes } from '@/api/projects';
 import { addDays, today } from '@/dates';
 import { text } from '@/en';
 import { newId } from '@/newId';
+import { type Material, materials } from '@/quotationLists';
 
 export type QuotationStatus = 'Draft' | 'Generated' | 'Sent' | 'Accepted' | 'Rejected' | 'Expired' | 'Completed' | 'Cancelled';
 export type Quotation = { id: string; number: string; customer: string; amount: number; status: QuotationStatus };
@@ -103,6 +104,7 @@ export async function getQuotation(id: string): Promise<FullQuotation> {
 export type Work = { id?: string; section: number; name: string; quantity: number; unit: string; rate: number; note?: boolean; unitId?: string | null };
 export type Charge = { id?: string; name: string; amount: number | null };
 export type Stage = { id?: string; name: string; percent: number; notes?: string | null; dueDate?: string | null; status?: string | null };
+export type Specification = { id?: string; title: string; description: string };
 export type Discount = 'None' | 'Percentage' | 'Fixed Amount';
 export type QuotationForm = {
   customerId: string; // a contact, or the customer of an old quotation that is no contact
@@ -128,6 +130,12 @@ export type QuotationForm = {
   areaUnit: string;
   terms: string; // one on each line
   notes: string; // for the customer
+  number: string; // '' until it is saved, when the server gives one
+  materials: Partial<Record<Material, string>>;
+  specifications: Specification[];
+  included: string; // one on each line, like the terms
+  excluded: string;
+  privateNotes: string; // not on the PDF
 };
 
 const rounded = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
@@ -142,6 +150,15 @@ export function totalsOf({ items, charges, discountType, discount, taxOn, taxRat
   const taxed = rounded(before - off);
   const tax = taxOn ? rounded((taxed * taxRate) / 100) : 0;
   return { work, extra, before, off, tax, total: rounded(taxed + tax) };
+}
+
+// What each payment comes to. The last one takes what is left from rounding, as on the server.
+export function partAmounts(parts: Stage[], total: number) {
+  const amounts = parts.map((one) => rounded((total * one.percent) / 100));
+  const last = parts.findLastIndex((one) => one.percent > 0);
+  const all = rounded((total * parts.reduce((sum, one) => sum + one.percent, 0)) / 100);
+  if (last >= 0) amounts[last] = rounded(amounts[last] + all - amounts.reduce((sum, one) => sum + one, 0));
+  return amounts;
 }
 
 const firstParts: Stage[] = [
@@ -169,7 +186,7 @@ type SavedRow = Omit<FullRow, 'customers' | 'additional_charge_items' | 'documen
   discount: number;
   discount_type: Discount | null;
   validity: string | null;
-  questionnaire: unknown;
+  questionnaire: Record<string, string> | null;
   internal_notes: string | null;
   status_note: string | null;
   additional_charges: number;
@@ -179,6 +196,9 @@ type SavedRow = Omit<FullRow, 'customers' | 'additional_charge_items' | 'documen
   document_terms: (Ordered & { id: string; description: string })[];
   payment_schedules: (Ordered & { id: string; stage_name: string; percentage: number | null; amount: number | null; due_date: string | null; status: string | null; notes: string | null })[];
 };
+
+const materialKeys = materials.flatMap((group) => group.fields.map((one) => one.key));
+const lines = (typed: string) => typed.split('\n').map((one) => one.trim()).filter(Boolean);
 
 function toForm(row: SavedRow): QuotationForm {
   const sections = inOrder(row.document_sections);
@@ -207,6 +227,13 @@ function toForm(row: SavedRow): QuotationForm {
     areaUnit: row.area_unit ?? '',
     terms: words(row.document_terms).join('\n'),
     notes: row.notes ?? '',
+    number: row.document_number,
+    materials: Object.fromEntries(materialKeys.map((key) => [key, row.questionnaire?.[key] ?? ''])),
+    specifications: inOrder(row.document_specifications).map((one) => ({ id: one.id, title: one.specification_type ?? '', description: one.description ?? '' })),
+    // The website keeps some in the questions. The PDF prints both together, so the form shows them together.
+    included: [...words(row.document_inclusions), ...lines(row.questionnaire?.extraInclusions ?? '')].join('\n'),
+    excluded: [...words(row.document_exclusions), ...lines(row.questionnaire?.extraExclusions ?? '')].join('\n'),
+    privateNotes: row.internal_notes ?? '',
   };
 }
 
@@ -236,15 +263,14 @@ export async function getQuotationForm(id?: string, customerId = '', newVersion 
   const [contacts, types, company, saved] = await Promise.all([getCustomers(), getTypes(), getCompany(), id ? get<{ quotation: SavedRow }>(`/quotations/${id}`) : undefined]);
   const row = saved && (newVersion ? newVersionOf(saved.quotation) : saved.quotation);
   const form: QuotationForm = row
-    ? toForm(row)
-    : { customerId, project: '', typeId: '', sections: [{ title: text.newQuotation.section }], items: [], charges: [], discountType: 'None', discount: null, taxOn: Number(company.default_tax_rate) > 0, taxName: company.default_tax_name || 'GST', taxRate: Number(company.default_tax_rate ?? 0), taxRateId: null, parts: firstParts, date: today(), validUntil: addDays(today(), company.default_validity_days || 30), place: '', city: '', state: '', floors: '', area: '', areaUnit: 'Sq.ft', terms: readTerms(company.default_terms).join('\n'), notes: '' };
+    ? { ...toForm(row), ...(newVersion && { number: '' }) }
+    : { customerId, project: '', typeId: '', sections: [{ title: text.newQuotation.section }], items: [], charges: [], discountType: 'None', discount: null, taxOn: Number(company.default_tax_rate) > 0, taxName: company.default_tax_name || 'GST', taxRate: Number(company.default_tax_rate ?? 0), taxRateId: null, parts: firstParts, date: today(), validUntil: addDays(today(), company.default_validity_days || 30), place: '', city: '', state: '', floors: '', area: '', areaUnit: 'Sq.ft', terms: readTerms(company.default_terms).join('\n'), notes: '', number: '', materials: {}, specifications: [], included: '', excluded: '', privateNotes: '' };
   const customers = contacts.map(({ id: value, name, phone }) => ({ id: value, name, phone }));
   if (row?.customers && !customers.some((one) => one.id === form.customerId)) customers.push({ id: form.customerId, name: row.customers.name, phone: phoneOf(row.customers.mobile) });
   return { id: !id || newVersion ? newId() : id, form, customers, types, row, versionOf: newVersion ? id : undefined, number: newVersion ? undefined : row?.document_number };
 }
 export type QuotationData = Awaited<ReturnType<typeof getQuotationForm>>;
 
-const lines = (typed: string) => typed.split('\n').map((one) => one.trim()).filter(Boolean);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 // The server writes these details to the customer too, so an empty one would remove what is saved there
@@ -256,12 +282,17 @@ async function customerOf(customerId: string, row: SavedRow | undefined, unchang
 }
 
 // POST /api/quotations, which saves the whole quotation. The server works out the totals and gives the number.
-// It says no when someone else changed it after this form was opened.
-export async function saveQuotation(form: QuotationForm, { id, form: before, types, row, versionOf }: QuotationData, draft: boolean) {
+// It says no when someone else changed it after this form was opened. version is the one this form saved last, when it stayed open.
+export async function saveQuotation(form: QuotationForm, { id, form: before, types, row, versionOf }: QuotationData, draft: boolean, version = row?.version) {
+  const number = form.number.trim();
+  const sameIncluded = form.included === before.included;
+  const sameExcluded = form.excluded === before.excluded;
+  const questions = { ...row?.questionnaire, ...Object.fromEntries(materialKeys.map((key) => [key, form.materials[key]?.trim() ?? ''])), extraInclusions: (sameIncluded && row?.questionnaire?.extraInclusions) || '', extraExclusions: (sameExcluded && row?.questionnaire?.extraExclusions) || '' };
   const days = Math.round((Date.parse(form.validUntil) - Date.parse(form.date)) / 86_400_000);
   const dates = !!row && form.date === before.date && form.validUntil === before.validUntil;
   const quotation = {
     id,
+    ...(number && number !== before.number && { numberOverride: number }),
     ...(versionOf && { revisionOf: versionOf, revisionNumber: (row?.revision_number ?? 1) + 1 }),
     ...(await customerOf(form.customerId, row, form.customerId === before.customerId)),
     quotationDate: form.date,
@@ -281,9 +312,10 @@ export async function saveQuotation(form: QuotationForm, { id, form: before, typ
     },
     boqSections: form.sections.map((section, at) => ({
       ...section,
+      title: section.title.trim(),
       displayOrder: at,
       items: form.items.filter((one) => one.section === at).map(({ name, section: _, note, ...one }, i) => ({ ...one, description: name, rowType: note ? 'note' : 'item', displayOrder: i })),
-    })),
+    })).filter((one) => 'id' in one || one.items.length > 0), // not one that was added and left empty
     additionalCharges: form.charges.map((one) => ({ id: one.id, description: one.name.trim(), amount: one.amount ?? 0 })),
     discount: { type: form.discountType, value: form.discountType === 'None' ? 0 : (form.discount ?? 0) },
     taxRateId: form.taxRateId,
@@ -291,23 +323,23 @@ export async function saveQuotation(form: QuotationForm, { id, form: before, typ
     paymentSchedule: form.parts.filter((one) => one.id || one.percent > 0).map(({ percent, ...one }, i) => ({ ...one, name: one.name.trim(), percentage: percent, displayOrder: i })),
     terms: row && form.terms === before.terms ? inOrder(row.document_terms).map((one, i) => ({ id: one.id, text: one.description, displayOrder: i })) : lines(form.terms).map((one, i) => ({ text: one, displayOrder: i })),
     customerNotes: form.notes.trim(),
-    // Made on the website and not shown in the form
-    specifications: inOrder(row?.document_specifications ?? []).map((one, i) => ({ id: one.id, title: one.specification_type, description: one.description, displayOrder: i })),
-    inclusions: words(row?.document_inclusions ?? null),
-    exclusions: words(row?.document_exclusions ?? null),
-    questionnaire: row?.questionnaire ?? null,
-    internalNotes: row?.internal_notes ?? '',
+    specifications: form.specifications.filter((one) => one.title.trim() || one.description.trim()).map((one, i) => ({ id: one.id, title: one.title.trim(), description: one.description.trim(), displayOrder: i })),
+    inclusions: row && sameIncluded ? words(row.document_inclusions) : lines(form.included),
+    exclusions: row && sameExcluded ? words(row.document_exclusions) : lines(form.excluded),
+    questionnaire: row?.questionnaire || Object.values(questions).some(Boolean) ? questions : null,
+    internalNotes: form.privateNotes.trim(),
   };
   const send = (status: string, expectedVersion?: number) => post<{ version: number }>('/quotations', { quotation: { ...quotation, status }, expectedVersion });
-  if (draft) await send('DRAFT', row?.version);
-  else if (row?.status === 'Generated' || row?.status === 'Sent') await send(row.status.toUpperCase(), row.version);
+  let saved: { version: number };
+  if (draft) saved = await send('DRAFT', version);
+  else if (row?.status === 'Generated' || row?.status === 'Sent') saved = await send(row.status.toUpperCase(), version);
   // One that the customer refused has to be a draft again before it can be sent again
-  else if (row?.status === 'Rejected' || row?.status === 'Expired') await send('GENERATED', (await send('DRAFT', row.version)).version);
-  else await send('GENERATED', row?.version);
-  return id;
+  else if (row?.status === 'Rejected' || row?.status === 'Expired') saved = await send('GENERATED', (await send('DRAFT', version)).version);
+  else saved = await send('GENERATED', version);
+  return { id, version: saved.version };
 }
 
-export const isChanged = (form: QuotationForm, { form: before }: QuotationData) => !same(form, before);
+export const isChanged = (form: QuotationForm, before: QuotationForm) => !same(form, before);
 
 // POST /api/quotations/{id}/status
 // A note is needed for a no, and for a yes after the valid date.

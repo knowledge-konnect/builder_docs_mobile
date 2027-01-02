@@ -20,7 +20,8 @@ export function Tab({ href, title, icon: Icon }: { href: Href; title: string; ic
   const color = on ? colors.primaryText : colors.muted;
   return (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => router.navigate(href)} style={styles.tab}>
-      <View style={[styles.pill, on && { backgroundColor: colors.soft }]}>
+      {/* a new view each time, because Android can forget the round corners when only the colour changes */}
+      <View key={String(on)} style={[styles.pill, on && { backgroundColor: colors.soft }]}>
         <Icon size={26} color={color} weight={on ? 'duotone' : 'regular'} duotoneColor={colors.lightGold} duotoneOpacity={0.6} />
       </View>
       <Text size="small" color={color} maxFontSizeMultiplier={1.2} style={on && { fontFamily: fonts.bold }}>
