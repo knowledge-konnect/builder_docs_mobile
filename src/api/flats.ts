@@ -1,6 +1,7 @@
 import { ApiError, get, post, put, remove, saveMoney } from '@/api/client';
 import { getCompany } from '@/api/company';
-import { getBillingId, getCustomers, type Person, phoneOf } from '@/api/people';
+import type { PaidBy } from '@/api/money';
+import { getBillingId, getCustomers, getPerson, type Person, phoneOf } from '@/api/people';
 import { getProjects } from '@/api/projects';
 import { changes } from '@/changes';
 import { today } from '@/dates';
@@ -152,8 +153,8 @@ export async function getFlatsPage(projectId: string) {
   return flats.map((flat) => ({ ...flat, booking: live.find((one) => one.flatId === flat.id && one.state !== 'Draft') ?? live.find((one) => one.flatId === flat.id) }));
 }
 
-// buyerId is a contact. It is empty for a saved booking, because its buyer stays the same.
-export type BookingForm = { projectId: string; flatId: string; buyerId: string; area: string; rate: string; agreed: number | null; date: string; parts: Part[]; pan: string; bookingId: string; note: string };
+// buyerId is a contact. It is empty for a saved booking, because its buyer stays the same. advance is what the buyer pays now, only for a new booking.
+export type BookingForm = { projectId: string; flatId: string; buyerId: string; area: string; rate: string; agreed: number | null; date: string; parts: Part[]; pan: string; bookingId: string; note: string; address: string; advance: number | null; paidBy: PaidBy };
 
 // The website's own booking ID: BR-012
 async function nextBookingId(prefix?: string | null) {
@@ -167,14 +168,21 @@ export async function getBookingForm(id?: string, projectId = '', flatId = '') {
   const projects = all.filter((one) => one.model === 'property_development').map((one) => ({ id: one.id, name: one.name }));
   const now = saved?.projectId || projectId || (projects.length === 1 ? projects[0].id : '');
   const form: BookingForm = saved
-    ? { projectId: now, flatId: saved.flatId, buyerId: '', area: String(saved.area || ''), rate: String(saved.rate || ''), agreed: saved.value === priceOf(saved.area, saved.rate) ? null : saved.value, date: saved.date, parts: saved.parts, pan: saved.pan, bookingId: saved.bookingId, note: saved.terms[0] ?? '' }
-    : { projectId: now, flatId, buyerId: '', area: '', rate: '', agreed: null, date: today(), parts: [], pan: '', bookingId: await nextBookingId(company.booking_prefix), note: text.booking.usualNote };
+    ? { projectId: now, flatId: saved.flatId, buyerId: '', area: String(saved.area || ''), rate: String(saved.rate || ''), agreed: saved.value === priceOf(saved.area, saved.rate) ? null : saved.value, date: saved.date, parts: saved.parts, pan: saved.pan, bookingId: saved.bookingId, note: saved.terms[0] ?? '', address: saved.address, advance: null, paidBy: 'upi' }
+    : { projectId: now, flatId, buyerId: '', area: '', rate: '', agreed: null, date: today(), parts: [], pan: '', bookingId: await nextBookingId(company.booking_prefix), note: text.booking.usualNote, address: '', advance: null, paidBy: 'upi' };
   return { id: id ?? newId(), form, projects, buyers, saved, flats: now ? await getFlats(now) : [] };
 }
+// The address of a buyer, for the receipt. It is asked only when none is saved.
+export const getBuyerAddress = async (buyerId: string) => (await getPerson(buyerId)).address;
+
+// The stage of the advance, and the website's names for how it was paid
+export const advanceStage = 'Booking Advance';
+const modes: Record<PaidBy, string> = { cash: 'Cash', upi: 'UPI', bank_transfer: 'Bank Transfer', cheque: 'Cheque' };
+
 export type BookingData = Awaited<ReturnType<typeof getBookingForm>>;
 
 type Buyer = { buyerName: string; buyerPhone: string; buyerAddress: string };
-type Send = Omit<BookingForm, 'buyerId' | 'note'> & { id: string; state: BookingState; project: string; flat: Pick<Flat, 'number' | 'floor' | 'block'> | { number: string; floorText: string; block: string }; terms: string[]; kept?: Booking['kept'] } & Buyer;
+type Send = Omit<BookingForm, 'buyerId' | 'note' | 'address' | 'advance' | 'paidBy'> & { id: string; state: BookingState; project: string; flat: Pick<Flat, 'number' | 'floor' | 'block'> | { number: string; floorText: string; block: string }; terms: string[]; kept?: Booking['kept'] } & Buyer;
 
 // POST /api/flat-billings, for a new booking and for a change. The API replaces the whole booking, so all of it is sent.
 async function send({ id, state, project, flat, terms, kept, buyerName, buyerPhone, buyerAddress, ...form }: Send) {
@@ -209,25 +217,36 @@ async function send({ id, state, project, flat, terms, kept, buyerName, buyerPho
 }
 
 // Gives the booking's id. A new buyer gets a billing record first, so invoices and invitations find them.
-export async function saveBooking(form: BookingForm, { id, projects, buyers, saved, flats: first }: BookingData, flats: Flat[], state: BookingState) {
+// An advance is a paid part of the plan, for the booking receipt, and also a payment like any other, so the totals are right.
+// The payment comes second, because the booking links the buyer to the project. unpaid: the booking is saved, but that payment not.
+export async function saveBooking(form: BookingForm, { id, projects, buyers, saved, flats: first }: BookingData, flats: Flat[], state: BookingState): Promise<{ id: string; unpaid: boolean }> {
   const flat = [...flats, ...first].find((one) => one.id === form.flatId);
   if (!flat) throw new ApiError(text.booking.chooseFlat, 400);
   const contact: Person | undefined = buyers.find((one) => one.id === form.buyerId);
   if (!saved && !contact) throw new ApiError(text.booking.chooseBuyer, 400);
-  if (contact) await getBillingId(contact.id);
+  const customerId = contact && (await getBillingId(contact.id));
+  const advance = saved ? 0 : (form.advance ?? 0);
+  const { address, paidBy, ...booking } = form;
   await send({
-    ...form,
+    ...booking,
+    parts: [...(advance ? [{ stage: advanceStage, amount: advance, dueOn: form.date, state: 'Paid' }] : []), ...form.parts],
     id,
     state,
     project: saved?.project ?? projects.find((one) => one.id === form.projectId)?.name ?? '',
     flat,
     buyerName: saved?.buyer ?? contact?.name ?? '',
     buyerPhone: saved?.phone ?? contact?.phone ?? '',
-    buyerAddress: saved?.address ?? '',
+    buyerAddress: address.trim(),
     terms: [form.note.trim(), ...(saved?.terms.slice(1) ?? [])],
-    kept: saved?.kept,
+    kept: saved?.kept ?? { balanceDue: null, paymentMode: advance ? modes[paidBy] : null, dueDate: null },
   });
-  return id;
+  if (!advance) return { id, unpaid: false };
+  try {
+    await saveMoney<void>('/receipts', { receipt: { customerId, projectId: form.projectId, amount: advance, paymentMethod: paidBy, receivedDate: form.date, notes: text.booking.advanceNote(flat.number) } });
+    return { id, unpaid: false };
+  } catch {
+    return { id, unpaid: true };
+  }
 }
 
 // The same booking with another state. Booked locks the flat, and cancelled sets it free.
