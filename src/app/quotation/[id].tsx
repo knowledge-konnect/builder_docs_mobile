@@ -16,7 +16,7 @@ import { TopBar } from '@/components/TopBar';
 import { today } from '@/dates';
 import { text } from '@/en';
 import { fullDay, rupees } from '@/format';
-import { CheckIcon, PencilSimpleIcon, ProhibitIcon, XIcon } from '@/icons';
+import { CheckIcon, CopyIcon, PencilSimpleIcon, ProhibitIcon, XIcon } from '@/icons';
 import { sharePdf } from '@/sharePdf';
 import { colors, space } from '@/theme';
 import { showToast } from '@/toast';
@@ -56,6 +56,7 @@ export default function QuotationPage() {
     load();
   };
   const items: MenuItem[] = [
+    { title: words.copy, icon: CopyIcon, onPress: () => router.push(`/new-quotation?copy=${id}`) },
     ...(one.status !== 'Accepted' && one.status !== 'Completed' ? [{ title: words.edit, icon: PencilSimpleIcon, onPress: edit }] : []),
     ...(expired ? [{ title: words.yes, icon: CheckIcon, ask: { title: words.yes, note: words.lateNote, button: words.yes, safe: true, reason: true, run: (note: string) => answerQuotation(id, 'Accepted', note), done: changed } }] : []),
     ...(waits ? [{ title: words.no, icon: XIcon, ask: { title: words.no, note: words.noNote, button: words.noButton, safe: true, reason: true, run: (note: string) => answerQuotation(id, 'Rejected', note), done: changed } }] : []),

@@ -24,6 +24,7 @@ import { Steps } from '@/components/Steps';
 import { maxGrow, Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { addDays } from '@/dates';
+import { type Draft, useKeepDraft, WithDraft } from '@/drafts';
 import { text } from '@/en';
 import { rupees, shortDay, wholeRupees } from '@/format';
 import { CheckCircleIcon, FileTextIcon, PencilSimpleIcon, PlusIcon, XIcon } from '@/icons';
@@ -49,25 +50,34 @@ const withOld = (names: readonly string[], now: string) => [...names, ...(now &&
 const without = <T,>(list: T[], at: number) => list.filter((_, i) => i !== at);
 
 // A new quotation, or with edit the one with that id. With version, a changed copy of that accepted one. customer is a contact's id.
+// copy is a quotation to start from, for another customer.
 // It asks the same as the website, in the same four steps.
 export default function NewQuotation() {
-  const { customer, edit, version } = useLocalSearchParams<{ customer?: string; edit?: string; version?: string }>();
-  const { data, failed, load } = useLoad(useCallback(() => getQuotationForm(version ?? edit, customer, !!version), [edit, customer, version]));
+  const { customer, edit, version, copy } = useLocalSearchParams<{ copy?: string; customer?: string; edit?: string; version?: string }>();
+  const { data, failed, load } = useLoad(useCallback(() => getQuotationForm(version ?? edit, customer, !!version, copy), [edit, customer, version, copy]));
   if (!data || failed) return <Loading failed={failed} retry={load} title={edit ? words.edit : words.title} />;
-  return <Form data={data} />;
+  return (
+    <WithDraft<Typed> name={`quotation ${edit ?? (version ? `version ${version}` : 'new')}`} stamp={edit && JSON.stringify(data.form)} about={({ form }) => [form.project, data.customers.find((one) => one.id === form.customerId)?.name].filter(Boolean).join(', ')}>
+      {(draft) => <Form data={data} kept={draft} />}
+    </WithDraft>
+  );
 }
+
+// id and saved stop a second quotation, when the PDF was already opened and so a draft is on the server
+type Saved = { form: QuotationForm; version: number };
+type Typed = { form: QuotationForm; id: string; saved?: Saved };
 
 type Open = { what: 'work' | 'section' | 'part'; at: number; section?: number }; // at the end of its list, it is a new one
 
-function Form({ data }: { data: QuotationData }) {
+function Form({ data, kept }: { data: QuotationData; kept: Draft<Typed> }) {
   // What was there when the form opened. The customers can load again, after one is added.
-  const [opened] = useState(data);
-  const [typed, setForm] = useState(opened.form);
+  const [opened] = useState(() => (kept.start ? { ...data, id: kept.start.id } : data));
+  const [typed, setForm] = useState(kept.start?.form ?? opened.form);
   const [step, setStep] = useState(0);
   const [asked, setAsked] = useState(false); // Next was pressed while something was missing
   const [open, setOpen] = useState<Open>();
-  const [draft, setDraft] = useState<{ form: QuotationForm; version: number }>(); // saved to see the PDF, with the form still open
-  const [otherTax, setOtherTax] = useState(opened.form.taxOn && !(usualRates.includes(opened.form.taxRate) && /gst/i.test(opened.form.taxName)));
+  const [draft, setDraft] = useState<Saved | undefined>(kept.start?.saved); // saved to see the PDF, with the form still open
+  const [otherTax, setOtherTax] = useState(typed.taxOn && !(usualRates.includes(typed.taxRate) && /gst/i.test(typed.taxName)));
   const newCustomer = useAdded(data.customers.map((one) => one.id));
   const saving = useSave();
   const drafting = useSave();
@@ -79,6 +89,8 @@ function Form({ data }: { data: QuotationData }) {
 
   const form: QuotationForm = { ...typed, customerId: newCustomer.added ?? typed.customerId };
   const set = (change: Partial<QuotationForm>) => setForm({ ...form, ...change });
+  const changed = isChanged(form, draft?.form ?? opened.form);
+  const clearKept = useKeepDraft(kept, { form, id: opened.id, saved: draft }, changed);
   const field = (name: 'project' | 'place' | 'city' | 'terms' | 'notes' | 'taxName' | 'number' | 'privateNotes') => ({ label: words[name], value: form[name], onChangeText: (value: string) => set({ [name]: value }) });
   const { sections, items, charges, parts, specifications } = form;
   const totals = totalsOf(form);
@@ -110,6 +122,7 @@ function Form({ data }: { data: QuotationData }) {
     else save();
   };
   const leave = ({ id }: { id: string }) => {
+    clearKept();
     showToast(text.saved);
     if (!isNew) router.back();
     else router.replace(`/quotation/${id}`);
@@ -166,6 +179,7 @@ function Form({ data }: { data: QuotationData }) {
       <Group>
         <Select
           label={words.customer}
+          recent="customer"
           placeholder={words.needCustomer}
           add={{
             title: words.addCustomer,
@@ -385,7 +399,7 @@ function Form({ data }: { data: QuotationData }) {
 
   return (
     <>
-      <LeaveGuard when={isChanged(form, draft?.form ?? opened.form) && !busy} back={step > 0 && !busy ? () => go(step - 1) : undefined} />
+      <LeaveGuard when={changed && !busy} left={clearKept} back={step > 0 && !busy ? () => go(step - 1) : undefined} />
       <Screen
         key={step} // each step starts at its top
         header={

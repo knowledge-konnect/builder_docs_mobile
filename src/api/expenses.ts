@@ -31,8 +31,8 @@ const toBody = (form: ExpenseForm, types: ExpenseType[]) => ({
   ...(form.bill ? { expenseType: 'supplier_bill', supplierPartyId: form.supplierId || null, dueDate: form.dueOn || null, ...(form.orderId && { purchaseOrderId: form.orderId }) } : { expenseType: 'direct', status: form.paid ? 'paid' : 'unpaid', supplierName: form.paidTo.trim() || null }),
 });
 
-// POST /api/project-expenses
-export const saveExpense = (form: ExpenseForm, types: ExpenseType[]) => saveMoney<void>('/project-expenses', { expense: toBody(form, types) });
+// POST /api/project-expenses. Gives the id of the expense.
+export const saveExpense = async (form: ExpenseForm, types: ExpenseType[]) => (await saveMoney<{ expense: { id: string } }>('/project-expenses', { expense: toBody(form, types) })).expense.id;
 
 // PUT /api/project-expenses/{id}, with what was changed. The API refuses an amount that is less than what is paid already.
 export const changeExpense = (id: string, before: ExpenseForm, now: ExpenseForm, types: ExpenseType[]) => put<void>(`/project-expenses/${id}`, { expense: changes(toBody(before, types), toBody(now, types)) });
@@ -70,6 +70,29 @@ export const getPaid = async (billId: string) =>
 
 // DELETE /api/project-expense-payments/{id}. It stays as cancelled, and the bill has to be paid again.
 export const cancelPaid = (id: string, reason: string) => remove(`/project-expense-payments/${id}`, { reason });
+
+// GET /api/project-expenses: all of the company
+const getRows = async () => (await get<{ expenses: Row[] }>('/project-expenses')).expenses;
+
+export type SameBill = { id: string; projectId: string; supplier: string; number: string; amount: number; date: string; project: string };
+
+// "INV-012" and "inv/012" are the same number on a bill
+const plain = (typed: string | null) => (typed ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+// A bill with this number of this supplier that is saved already, on the phone or the website, in any project.
+// Cancelled ones do not count. supplier is the chosen or typed name.
+export async function findSameBill({ number, bill, supplierId }: ExpenseForm, supplier: string, id?: string): Promise<SameBill | undefined> {
+  if (!plain(number) || (!supplierId && !plain(supplier))) return;
+  const same = (await getRows()).find((one) => one.id !== id && one.status !== 'void' && plain(one.supplier_bill_number) === plain(number) && ((bill && !!supplierId && one.party_id === supplierId) || (plain(supplier) !== '' && plain(one.supplier_name) === plain(supplier))));
+  return same && { id: same.id, projectId: same.project_id, supplier: same.supplier_name ?? '', number: same.supplier_bill_number ?? '', amount: Number(same.bill_amount), date: (same.bill_date ?? same.created_at).slice(0, 10), project: same.project?.name ?? '' };
+}
+
+// What the newest bill of this supplier was for, and its GST. GST in rupees says nothing about the next bill.
+export async function getUsual(supplierId: string) {
+  const last = (await getRows()).filter((one) => one.party_id === supplierId && one.status !== 'void').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const gst = last && gstChoiceOf(Number(last.bill_amount), Number(last.gst_amount ?? 0));
+  return last && { type: last.category ?? '', gst: gst === 'other' ? undefined : gst };
+}
 
 export type Expense = { form: ExpenseForm; project: string; supplier: string; left: number; cancelled: boolean };
 

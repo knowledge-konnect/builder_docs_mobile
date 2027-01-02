@@ -66,6 +66,7 @@ function Form({ payers, first, id }: { payers: Payer[]; first: PaymentForm; id?:
         <Select
           label={words.from}
           placeholder={words.needFrom}
+          recent="payer"
           options={payers.map(payerOption)}
           value={form.payerId}
           onChange={(payerId) => {
@@ -82,9 +83,10 @@ function Form({ payers, first, id }: { payers: Payer[]; first: PaymentForm; id?:
           }}
         />
         <PaidByChoices label={words.how} value={form.paidBy} onChange={(paidBy) => set({ paidBy })} />
+        {form.paidBy === 'cheque' && <Field label={text.chequeNumber} value={form.reference} onChangeText={(reference) => set({ reference })} autoCapitalize="characters" autoCorrect={false} keyboardType="number-pad" maxLength={100} />}
         <DayField label={text.date} value={form.date} onChange={(date) => set({ date })} {...paidDays()} />
-        <Fold title={words.more} shows={[form.reference, form.note].filter(Boolean).join(', ')}>
-          <Field label={words.reference} placeholder={words.referenceExample} value={form.reference} onChangeText={(reference) => set({ reference })} autoCapitalize="characters" autoCorrect={false} maxLength={100} />
+        <Fold title={words.more} shows={[form.paidBy !== 'cheque' && form.reference, form.note].filter(Boolean).join(', ')}>
+          {form.paidBy !== 'cheque' && <Field label={words.reference} placeholder={words.referenceExample} value={form.reference} onChangeText={(reference) => set({ reference })} autoCapitalize="characters" autoCorrect={false} maxLength={100} />}
           <Field label={text.note} value={form.note} onChangeText={(note) => set({ note })} maxLength={500} />
           <Field label={words.number} placeholder={words.numberNote} value={form.number} onChangeText={(number) => set({ number })} autoCapitalize="characters" autoCorrect={false} maxLength={50} />
         </Fold>

@@ -43,6 +43,7 @@ export function save(name: string, value: unknown, keep = true) {
 }
 
 // At log out. Photos that were not sent stay: they belong to one email and show again when that person logs in.
-export function clearSaved() {
-  for (const name of Object.keys(all).filter((name) => !unsent(name))) save(name, undefined);
+// keepDrafts is for when the login ended by itself, maybe in the middle of a form.
+export function clearSaved(keepDrafts = false) {
+  for (const name of Object.keys(all).filter((name) => !unsent(name) && !(keepDrafts && name.startsWith('draft ')))) save(name, undefined);
 }

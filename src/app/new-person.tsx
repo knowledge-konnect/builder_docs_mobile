@@ -29,11 +29,11 @@ const words = text.personForm;
 type Params = { type?: NewType; then?: 'quotation'; edit?: string; name?: string };
 type Name = Exclude<keyof PersonForm, 'business'>;
 
-// A new customer, supplier, investor or landowner, or with edit the one with that id. name is what was typed in a form.
+// A new customer, supplier, investor or landowner, or with edit the one with that id. name is what was typed in a form that waits for this one.
 // then opens the new quotation for this customer.
 export default function NewPerson() {
-  const { type = 'customer', then, edit, name = '' } = useLocalSearchParams<Params>();
-  return edit ? <Edit id={edit} type={type} /> : <Form first={emptyPerson} typed={name} type={type} then={then} />;
+  const { type = 'customer', then, edit, name } = useLocalSearchParams<Params>();
+  return edit ? <Edit id={edit} type={type} /> : <Form first={emptyPerson} typed={name} type={type} then={then} many={name === undefined && !then} />;
 }
 
 function Edit({ id, type }: { id: string; type: NewType }) {
@@ -51,12 +51,13 @@ const rules: { [name in Name]?: [(value: string) => boolean, string] } = {
   pin: [(value) => !value || /^\d{6}$/.test(value), words.wrongPin],
 };
 
-function Form({ first, typed = '', id, type = 'customer', then }: { first: PersonForm; typed?: string; id?: string; type?: NewType; then?: Params['then'] }) {
+function Form({ first, typed = '', id, type = 'customer', then, many = false }: { many?: boolean; first: PersonForm; typed?: string; id?: string; type?: NewType; then?: Params['then'] }) {
   const [before] = useState(first);
   // What was typed in a search is a number or a name
   const [now, setNow] = useState(() => (/^[\d\s+]{5,}$/.test(typed) ? { ...first, phone: typed.replace(/\D/g, '').slice(-10) } : typed ? { ...first, name: typed } : first));
   const [found, setFound] = useState<Saved>(); // someone with this name or number
   const [tried, setTried] = useState(false);
+  const nameField = useRef<FieldRef>(null);
   const phoneField = useRef<FieldRef>(null);
   const cityField = useRef<FieldRef>(null);
   const saving = useSave();
@@ -72,14 +73,23 @@ function Form({ first, typed = '', id, type = 'customer', then }: { first: Perso
   const field = (name: Name, clean = (typed: string) => typed) => ({ label: words[name], value: now[name], onChangeText: (typed: string) => set({ [name]: clean(typed) }), error: tried ? wrong(name) : undefined });
   const shows = (...values: string[]) => values.filter(Boolean).join(', ');
 
+  const again = useRef(false); // stay on this page for the next name
   const done = (saved: string) => {
-    showToast(text.saved);
+    showToast(again.current ? text.savedNext : text.saved);
     setFound(undefined);
+    if (again.current) {
+      saving.stop();
+      setTried(false);
+      setNow(emptyPerson);
+      nameField.current?.focus();
+      return;
+    }
     tellAdded(saved);
     if (then) router.replace(`/new-quotation?customer=${saved}`);
     else router.back();
   };
-  const save = () => {
+  const save = (another = false) => {
+    again.current = another;
     setTried(true);
     if ((Object.keys(rules) as Name[]).some(wrong)) return;
     if (id) return saving.run(() => savePerson(id, before, now), () => done(id));
@@ -101,13 +111,13 @@ function Form({ first, typed = '', id, type = 'customer', then }: { first: Perso
   };
 
   return (
-    <Screen header={<TopBar title={id ? words.edit : words[type]} note={id ? before.name : undefined} />} footer={<SaveFooter saving={saving} title={words.save} onPress={save} />}>
+    <Screen header={<TopBar title={id ? words.edit : words[type]} note={id ? before.name : undefined} />} footer={<SaveFooter saving={saving} title={words.save} onPress={() => save()} another={many ? () => save(true) : undefined} />}>
       <LeaveGuard when={JSON.stringify(now) !== JSON.stringify(before) && !saving.busy} />
       {!id && canPickContact && <Button title={words.pick} kind="outline" icon={UsersThreeIcon} onPress={pick} />}
       <Group>
-        <Field {...field('name')} next={phoneField} autoCapitalize="words" />
+        <Field {...field('name')} ref={nameField} next={phoneField} autoCapitalize="words" />
         <Field {...field('phone', (typed) => typed.replace(/\D/g, '').slice(-10))} ref={phoneField} next={cityField} keyboardType="phone-pad" />
-        <Field {...field('city')} ref={cityField} autoCapitalize="words" onSubmitEditing={save} />
+        <Field {...field('city')} ref={cityField} autoCapitalize="words" onSubmitEditing={() => save()} />
       </Group>
       <Section title={text.moreDetails}>
         <Group>

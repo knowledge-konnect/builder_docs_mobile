@@ -1,11 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { changeExpense, type ExpenseForm, type ExpenseType, getExpense, getExpenseTypes, saveExpense } from '@/api/expenses';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { changeExpense, type ExpenseForm, type ExpenseType, findSameBill, getExpense, getExpenseTypes, getUsual, type SameBill, saveExpense } from '@/api/expenses';
 import { getCompany } from '@/api/company';
+import { addBillPhoto } from '@/api/documents';
 import { getSuppliers, type Person } from '@/api/people';
 import { getProjects, type Project } from '@/api/projects';
 import { gstOf } from '@/billGst';
 import { AmountInput } from '@/components/AmountInput';
+import { BillPhotos } from '@/components/BillPhotos';
+import { Button } from '@/components/Button';
 import { Choices } from '@/components/Choices';
 import { DayField, paidDays } from '@/components/DayField';
 import { Field, type FieldRef } from '@/components/Field';
@@ -14,12 +18,18 @@ import { LeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
+import { Section } from '@/components/Section';
 import { Select } from '@/components/Select';
+import { Sheet } from '@/components/Sheet';
+import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { addDays, today } from '@/dates';
+import { type Draft, useKeepDraft, WithDraft } from '@/drafts';
 import { text } from '@/en';
-import { rupees } from '@/format';
+import { dayWithYear, rupees } from '@/format';
+import { isThere } from '@/keepFile';
 import { keepLastProject, lastProject } from '@/lastProject';
+import { colors, space } from '@/theme';
 import { showToast } from '@/toast';
 import { useAdded } from '@/useAdded';
 import { useLoad } from '@/useLoad';
@@ -37,20 +47,56 @@ export default function AddExpense() {
   const [projects, suppliers, types, company, expense] = data;
   const projectId = [project, lastProject()].find((id) => projects.some((one) => one.id === id)) ?? projects[0]?.id ?? '';
   const first = expense?.form ?? { projectId, type: order && types.some((one) => one.name === 'Materials') ? 'Materials' : '', amount: Number(amount) || null, date: today(), bill: !!order || !!bill, paid: true, supplierId: supplier, dueOn: order || bill ? addDays(today(), 15) : '', paidTo: '', number: '', note, gst: '0' as const, gstTyped: null, claim: !!company.gst_number, orderId: order };
-  return <Form projects={projects} suppliers={suppliers} types={types} first={first} id={edit} supplierName={expense?.supplier} />;
+  return (
+    <WithDraft<Typed> name={`expense ${edit ?? 'new'}`} stamp={expense && JSON.stringify(expense.form)} about={({ form }) => [form.amount && rupees(form.amount), form.type, form.note].filter(Boolean).join(', ')}>
+      {(draft) => <Form projects={projects} suppliers={suppliers} types={types} first={first} id={edit} supplierName={expense?.supplier} draft={draft} />}
+    </WithDraft>
+  );
 }
 
-type Props = { projects: Project[]; suppliers: Person[]; types: ExpenseType[]; first: ExpenseForm; id?: string; supplierName?: string };
+type Typed = { form: ExpenseForm; photos: string[] };
+type Props = { draft: Draft<Typed>;  projects: Project[]; suppliers: Person[]; types: ExpenseType[]; first: ExpenseForm; id?: string; supplierName?: string };
 
-function Form({ projects, suppliers, types, first, id, supplierName }: Props) {
-  const [before] = useState(first);
-  const [typed, setForm] = useState(first);
+function Form({ projects, suppliers, types, first, id, supplierName, draft }: Props) {
+  const { start } = draft;
+  const [before, setBefore] = useState(first);
+  const [typed, setForm] = useState(start?.form ?? first);
+  const [photos, setPhotos] = useState(() => (start?.photos ?? []).filter(isThere));
+  const lost = photos.length < (start?.photos.length ?? 0);
+  useEffect(() => {
+    if (start && lost) showToast(text.billPhoto.lost, true);
+    // only when the form opens
+  }, []);
+  const [same, setSame] = useState<SameBill>();
   const newSupplier = useAdded(suppliers.map((one) => one.id));
   const newProject = useAdded(projects.map((one) => one.id));
   const form = { ...typed, supplierId: newSupplier.added ?? typed.supplierId, projectId: newProject.added ?? typed.projectId };
   const set = (change: Partial<ExpenseForm>) => setForm({ ...form, ...change });
   const amountField = useRef<FieldRef>(null);
   const saving = useSave();
+  const changed = JSON.stringify({ ...form, projectId: '' }) !== JSON.stringify({ ...before, projectId: '' }) || photos.length > 0;
+  const clearDraft = useKeepDraft(draft, { form, photos }, changed);
+
+  // A new bill starts with what this supplier's last one was for, and its GST. What the person chose stays.
+  const filled = useRef({ type: '', gst: '0' as ExpenseForm['gst'], chosen: !!start });
+  const { bill, supplierId } = form;
+  useEffect(() => {
+    if (id || !bill || !supplierId || filled.current.chosen) return;
+    let here = true;
+    getUsual(supplierId).then(
+      (usual) => {
+        if (!here || !usual) return;
+        const last = filled.current;
+        const type = types.some((one) => one.name === usual.type) ? usual.type : '';
+        setForm((now) => ({ ...now, ...(type && (!now.type || now.type === last.type) && { type }), ...(usual.gst && !last.chosen && { gst: usual.gst }) }));
+        filled.current = { ...last, type: type || last.type };
+      },
+      () => {}, // the form works without it
+    );
+    return () => {
+      here = false;
+    };
+  }, [id, bill, supplierId, types]);
 
   const gst = gstOf(form);
   const wrongGst = gst > 0 && gst >= (form.amount ?? 0);
@@ -62,31 +108,67 @@ function Form({ projects, suppliers, types, first, id, supplierName }: Props) {
 
   const gstFields = (
     <>
-      <Choices label={gst > 0 && form.gst !== 'other' ? `${words.gst}: ${rupees(gst)}` : words.gst} options={(['0', '5', '18', 'other'] as const).map((value) => ({ value, title: value === '0' ? text.invoice.noGst : value === 'other' ? words.gstOther : `${value}%` }))} value={form.gst} onChange={(value) => set({ gst: value })} />
+      <Choices label={gst > 0 && form.gst !== 'other' ? `${words.gst}: ${rupees(gst)}` : words.gst} options={(['0', '5', '18', 'other'] as const).map((value) => ({ value, title: value === '0' ? text.invoice.noGst : value === 'other' ? words.gstOther : `${value}%` }))} value={form.gst} onChange={(value) => { filled.current.chosen = true; set({ gst: value }); }} />
       {form.gst === 'other' && <AmountInput label={words.gstAmount} value={form.gstTyped} onChange={(gstTyped) => set({ gstTyped })} />}
       {gst > 0 && <Choices label={words.claim} options={[{ value: 'yes', title: words.claimYes }, { value: 'no', title: words.claimNo }]} value={form.claim ? 'yes' : 'no'} onChange={(value) => set({ claim: value === 'yes' })} />}
     </>
   );
 
-  const save = () =>
+  const supplierNow = form.bill ? (people.find((one) => one.id === form.supplierId)?.name ?? '') : form.paidTo;
+  const sameAsBefore = !!id && form.number === before.number && form.supplierId === before.supplierId && form.paidTo === before.paidTo;
+  // sure: the person saw the warning about the same bill. another: opens the form again for the next one.
+  const [next, setNext] = useState(false);
+  const save = (another = false, sure = false) => {
+    setNext(another);
     saving.run(
-      () => (id ? changeExpense(id, before, form, types) : saveExpense(form, types)),
-      () => {
+      async () => {
+        const found = sure || sameAsBefore ? undefined : await findSameBill(form, supplierNow, id);
+        if (found) return { found };
+        if (id) await changeExpense(id, before, form, types);
+        const saved = id ?? (await saveExpense(form, types));
+        clearDraft(another); // it is saved, whatever happens with the photos
+        try {
+          for (const uri of photos) await addBillPhoto(form.projectId, saved, uri);
+        } catch {
+          return { saved, noPhoto: true };
+        }
+        return { saved };
+      },
+      ({ found, saved, noPhoto }) => {
+        if (found) {
+          saving.stop();
+          return setSame(found);
+        }
         keepLastProject(form.projectId);
-        showToast(text.saved);
-        router.back();
+        if (noPhoto) {
+          showToast(text.billPhoto.notSent, true);
+          return router.replace(`/expense/${saved}?project=${form.projectId}`);
+        }
+        showToast(another ? text.savedNext : text.saved);
+        if (!another) return router.back();
+        // The project, what it was for and the day stay
+        const fresh: ExpenseForm = { ...form, amount: null, supplierId: '', paidTo: '', number: '', note: '', gst: '0', gstTyped: null };
+        newSupplier.stop();
+        newProject.stop();
+        filled.current = { type: '', gst: '0', chosen: false };
+        setBefore(fresh);
+        setForm(fresh);
+        setPhotos([]);
+        saving.stop();
+        amountField.current?.focus();
       },
     );
+  };
 
   return (
-    <Screen header={<TopBar title={id ? words.edit : words.title} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onMissing={missing === text.needAmount ? () => amountField.current?.focus() : undefined} onPress={save} />}>
-      <LeaveGuard when={JSON.stringify({ ...form, projectId: '' }) !== JSON.stringify({ ...before, projectId: '' }) && !saving.busy} />
+    <Screen header={<TopBar title={id ? words.edit : words.title} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onMissing={missing === text.needAmount ? () => amountField.current?.focus() : undefined} onPress={() => save()} another={id || form.orderId ? undefined : () => save(true)} />}>
+      <LeaveGuard when={changed && !saving.busy} left={clearDraft} />
       <AmountInput ref={amountField} label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
       <Group>
         {names.length <= 6 ? (
           <Choices label={words.type} options={names.map((name) => ({ value: name, title: name === 'Miscellaneous' ? text.paidBy.other : name }))} value={form.type} onChange={(type) => set({ type })} />
         ) : (
-          <Select label={words.type} placeholder={words.choose} options={names.map((name) => ({ value: name, title: name }))} value={form.type} onChange={(type) => set({ type })} />
+          <Select label={words.type} recent="type" placeholder={words.choose} options={names.map((name) => ({ value: name, title: name }))} value={form.type} onChange={(type) => set({ type })} />
         )}
         {/* A project that is cancelled is not in the list */}
         <Select
@@ -115,6 +197,7 @@ function Form({ projects, suppliers, types, first, id, supplierName }: Props) {
         {form.bill && (
           <Select
             label={words.supplier}
+            recent="supplier"
             placeholder={words.choose}
             add={{
               title: words.addSupplier,
@@ -142,6 +225,34 @@ function Form({ projects, suppliers, types, first, id, supplierName }: Props) {
           {!form.bill && gstFields}
         </Fold>
       </Group>
+      {!id && (
+        <Section title={text.billPhoto.title}>
+          <BillPhotos pictures={photos.map((uri) => ({ key: uri, uri }))} add={(uris) => setPhotos((list) => [...list, ...uris])} remove={(uri) => setPhotos((list) => list.filter((one) => one !== uri))} />
+        </Section>
+      )}
+      <Sheet title={words.same} open={!!same} close={() => setSame(undefined)}>
+        {same && (
+          <View style={{ gap: space.m, paddingTop: space.s }}>
+            <Text>{words.sameBill(same.supplier, same.number)}</Text>
+            <Text color={colors.muted}>{[rupees(same.amount), dayWithYear(same.date), same.project].filter(Boolean).join(', ')}</Text>
+            <Button
+              title={words.seeSame}
+              onPress={() => {
+                setSame(undefined);
+                router.push(`/expense/${same.id}?project=${same.projectId}`);
+              }}
+            />
+            <Button
+              title={words.saveSame}
+              kind="outline"
+              onPress={() => {
+                setSame(undefined);
+                save(next, true);
+              }}
+            />
+          </View>
+        )}
+      </Sheet>
     </Screen>
   );
 }
