@@ -1,4 +1,5 @@
 import { get, put, remove, saveMoney } from '@/api/client';
+import type { PaidBy } from '@/api/money';
 import { changes } from '@/changes';
 
 export type ExpenseType = { id?: string; name: string };
@@ -55,6 +56,16 @@ type Row = {
   status: string;
   project: { name: string } | null;
 };
+export type Paid = { id: string; amount: number; date: string; paidBy: PaidBy | 'other'; reference: string; cancelled: boolean };
+type PaidRow = { id: string; amount: number; payment_date: string; payment_method: PaidBy | 'other'; reference_number: string | null; voided_at: string | null };
+
+// GET /api/project-expense-payments?projectExpenseId={id}: what was paid for one supplier bill, newest first
+export const getPaid = async (billId: string) =>
+  (await get<{ payments: PaidRow[] }>(`/project-expense-payments?projectExpenseId=${billId}`)).payments.map((one): Paid => ({ id: one.id, amount: Number(one.amount), date: one.payment_date.slice(0, 10), paidBy: one.payment_method, reference: one.reference_number ?? '', cancelled: !!one.voided_at }));
+
+// DELETE /api/project-expense-payments/{id}. It stays as cancelled, and the bill has to be paid again.
+export const cancelPaid = (id: string, reason: string) => remove(`/project-expense-payments/${id}`, { reason });
+
 export type Expense = { form: ExpenseForm; project: string; supplier: string; left: number; cancelled: boolean };
 
 // GET /api/project-expenses?projectId={project}

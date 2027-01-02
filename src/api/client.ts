@@ -291,6 +291,20 @@ export function renameCompany(company: string) {
   save('session', session);
 }
 
+type Me = { user: { fullName: string | null; phone: string | null } };
+export async function getMe() {
+  const { user } = await get<Me>('/me');
+  return { name: user.fullName ?? '', phone: user.phone ?? '' };
+}
+
+// PATCH /api/me
+export async function saveMe({ name, phone }: { name: string; phone: string }) {
+  await patch<Me>('/me', { fullName: name.trim(), phone: phone || null });
+  if (!session) return;
+  session = { ...session, name: name.trim() };
+  save('session', session);
+}
+
 // POST /api/password-reset/request: sends an email with a link to choose a new password
 export async function askNewPassword(email: string) {
   await wake();

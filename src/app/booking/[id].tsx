@@ -58,6 +58,7 @@ export default function BookingPage() {
       },
     },
   ];
+  const receipt = one.parts.some((part) => part.state === 'Paid'); // the PDF then says what was received
   const planned = one.parts.reduce((sum, part) => sum + part.amount, 0);
   const notPlanned = Math.round((one.value - planned) * 100) / 100;
   const facts = (
@@ -87,7 +88,7 @@ export default function BookingPage() {
           {one.state === 'Draft' && <Button title={words.save} busy={changing.busy} onPress={() => change('Confirmed')} />}
           {one.state === 'Cancelled' && <Button title={words.again} kind="outline" busy={changing.busy} onPress={() => change('Draft')} />}
           {sold && <Button title={text.projectPage.addPayment} onPress={() => router.push(`/payment?from=${one.projectId}&customer=${one.customerId}`)} />}
-          {one.state !== 'Cancelled' && <Button title={text.quotation.share} kind="outline" busy={sharing.busy} onPress={() => sharing.run(() => sharePdf('flat-billings', id, `${words.one} ${one.flat} ${one.buyer}`), sharing.stop, text.quotation.shareFailed)} />}
+          {one.state !== 'Cancelled' && <Button title={receipt ? words.sendReceipt : text.quotation.share} kind="outline" busy={sharing.busy} onPress={() => sharing.run(() => sharePdf('flat-billings', id, `${receipt ? words.receipt : words.one} ${one.flat} ${one.buyer}`), sharing.stop, text.quotation.shareFailed)} />}
         </View>
       }
     >

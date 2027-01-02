@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { type BookingData, type BookingForm, getBookingForm, getFlats, type Part, priceOf, saveBooking } from '@/api/flats';
+import { advanceStage, type BookingData, type BookingForm, getBookingForm, getBuyerAddress, getFlats, type Part, priceOf, saveBooking } from '@/api/flats';
 import { AmountInput } from '@/components/AmountInput';
 import { Button } from '@/components/Button';
 import { Choices } from '@/components/Choices';
@@ -11,6 +11,7 @@ import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
+import { PaidByChoices } from '@/components/PaidByChoices';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
@@ -61,7 +62,18 @@ function Form({ data, title }: { data: BookingData; title: string }) {
   const buyer = data.buyers.find((one) => one.id === form.buyerId);
   const free = flats.filter((one) => one.state !== 'booked' || one.id === before.flatId);
   const price = form.agreed ?? priceOf(Number(form.area) || 0, Number(form.rate) || 0);
-  const planned = form.parts.reduce((sum, one) => sum + one.amount, 0);
+  const planned = form.parts.reduce((sum, one) => sum + one.amount, form.advance ?? 0);
+  // The address is asked only when this buyer has none
+  const [known, setKnown] = useState<{ buyerId: string; address: string }>();
+  useEffect(() => {
+    if (!form.buyerId) return;
+    let here = true;
+    getBuyerAddress(form.buyerId).then((address) => here && setKnown({ buyerId: form.buyerId, address }), () => {});
+    return () => {
+      here = false;
+    };
+  }, [form.buyerId]);
+  const savedAddress = saved ? before.address : known?.buyerId === form.buyerId ? known.address : undefined;
   const rest = Math.round((price - planned) * 100) / 100;
   const missing = !form.projectId
     ? words.chooseProject
@@ -75,15 +87,15 @@ function Form({ data, title }: { data: BookingData; title: string }) {
             ? words.needArea
             : !(Number(form.rate) > 0)
               ? words.needRate
-              : !form.parts.length
+              : !form.parts.length && !form.advance
                 ? words.needPlan
                 : rest < 0 && words.tooMuch;
 
   const save = (draft: boolean) =>
     (draft ? drafting : saving).run(
-      () => saveBooking(form, { ...opened, projects, buyers: data.buyers }, flats, saved ? saved.state : draft ? 'Draft' : 'Confirmed'),
-      (id) => {
-        showToast(text.saved);
+      () => saveBooking({ ...form, address: savedAddress || form.address }, { ...opened, projects, buyers: data.buyers }, flats, saved ? saved.state : draft ? 'Draft' : 'Confirmed'),
+      ({ id, unpaid }) => {
+        showToast(unpaid ? words.unpaid : text.saved, unpaid);
         if (saved) router.back();
         else router.replace(`/booking/${id}`);
       },
@@ -124,7 +136,7 @@ function Form({ data, title }: { data: BookingData; title: string }) {
       footer={
         <View>
           <SaveFooter saving={{ busy: saving.busy, problem: saving.problem || drafting.problem || loading.problem }} title={saved ? words.saveEdit : words.save} missing={missing} onPress={() => !drafting.busy && save(false)} />
-          {!saved && !missing && <Button title={words.saveDraft} kind="link" busy={drafting.busy} disabled={saving.busy} onPress={() => save(true)} />}
+          {!saved && !missing && !form.advance && <Button title={words.saveDraft} kind="link" busy={drafting.busy} disabled={saving.busy} onPress={() => save(true)} />}
         </View>
       }
     >
@@ -174,6 +186,7 @@ function Form({ data, title }: { data: BookingData; title: string }) {
             }}
           />
         )}
+        {savedAddress === '' && <Field label={words.address} placeholder={words.addressExample} value={form.address} onChangeText={(address) => set({ address })} maxLength={500} />}
         <Field label={words.area} value={form.area} onChangeText={(area) => set({ area: decimal(area) })} keyboardType="decimal-pad" maxLength={10} />
         <Field label={words.rate} value={form.rate} onChangeText={(rate) => set({ rate: decimal(rate) })} keyboardType="decimal-pad" maxLength={10} />
       </Group>
@@ -192,14 +205,26 @@ function Form({ data, title }: { data: BookingData; title: string }) {
         </View>
       )}
 
-      <Section title={words.plan}>
+      {!saved && (
+        <Section title={words.advance}>
+          <Text size="small" color={colors.muted}>
+            {words.advanceWhy}
+          </Text>
+          <Group>
+            <AmountInput label={text.amount} value={form.advance} onChange={(advance) => set({ advance })} />
+            {!!form.advance && <PaidByChoices label={text.payment.how} value={form.paidBy} onChange={(paidBy) => set({ paidBy })} />}
+          </Group>
+        </Section>
+      )}
+
+      <Section title={saved ? words.plan : words.restPlan}>
         <Text size="small" color={colors.muted}>
           {words.planNote}
         </Text>
         {form.parts.length > 0 && <List rows={form.parts.map((one, i) => ({ key: String(i), title: words.parts[one.stage] ?? one.stage, note: one.dueOn ? dayWithYear(one.dueOn) : undefined, right: <Text size="strong">{rupees(one.amount)}</Text>, onPress: () => setOpen(i) }))} />}
         <Button title={words.addPart} kind="outline" icon={PlusIcon} onPress={() => setOpen(form.parts.length)} />
       </Section>
-      {price > 0 && <Totals lines={[{ name: words.planned, amount: planned }, ...(rest > 0 ? [{ name: words.notPlanned, amount: rest, color: colors.amber }] : []), { name: words.value, amount: price }]} />}
+      {price > 0 && <Totals lines={[...(form.advance ? [{ name: words.advance, amount: form.advance, color: colors.green }] : []), { name: form.advance ? words.plannedLater : words.planned, amount: planned - (form.advance ?? 0) }, ...(rest > 0 ? [{ name: words.notPlanned, amount: rest, color: colors.amber }] : []), { name: words.value, amount: price }]} />}
       {rest < 0 && price > 0 && <Text color={colors.red}>{words.tooMuch}</Text>}
 
       <Section title={text.moreDetails}>
@@ -220,7 +245,7 @@ function Form({ data, title }: { data: BookingData; title: string }) {
         {open !== undefined && (
           <PartForm
             part={form.parts[open]}
-            next={stages.find((one) => !form.parts.some((part) => part.stage === one)) ?? stages[0]}
+            next={stages.find((one) => !form.parts.some((part) => part.stage === one) && !(form.advance && one === advanceStage)) ?? stages[0]}
             rest={rest}
             save={(part) => closePart([...form.parts.slice(0, open), part, ...form.parts.slice(open + 1)])}
             remove={() => closePart(form.parts.filter((_, i) => i !== open))}

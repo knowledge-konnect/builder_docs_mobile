@@ -9,10 +9,11 @@ import { Choices } from '@/components/Choices';
 import { DayField } from '@/components/DayField';
 import { Facts } from '@/components/Facts';
 import { Group } from '@/components/Group';
-import type { Row } from '@/components/List';
+import { List, type Row } from '@/components/List';
 import { Loading } from '@/components/Loading';
 import { Nothing } from '@/components/Nothing';
 import { ListScreen } from '@/components/Screen';
+import { Section } from '@/components/Section';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { openWhatsApp } from '@/contact';
@@ -68,6 +69,11 @@ export default function StatementPage() {
         </Group>
       )}
       <Facts facts={[...(from ? [[words.opening, rupees(summary.openingBalance)] as [string, string]] : []), [words.invoiced, rupees(summary.totalInvoiced)], [words.paid, rupees(summary.totalPayments)], left]} />
+      {data.bookings.length > 0 && (
+        <Section title={words.flats}>
+          <List rows={data.bookings.map((one) => ({ key: one.id, title: text.flats.flat(one.unit ?? ''), note: [one.project, text.booking.states[one.status]].filter(Boolean).join(', '), right: <Text size="strong">{rupees(one.agreementValue)}</Text>, onPress: () => router.push(`/booking/${one.id}`) }))} />
+        </Section>
+      )}
     </ListScreen>
   );
 }
