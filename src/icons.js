@@ -41,3 +41,5 @@ export { DotsThreeVerticalIcon } from 'phosphor-react-native/src/icons/DotsThree
 export { ProhibitIcon } from 'phosphor-react-native/src/icons/Prohibit';
 export { PlayIcon } from 'phosphor-react-native/src/icons/Play';
 export { PauseIcon } from 'phosphor-react-native/src/icons/Pause';
+export { EnvelopeSimpleIcon } from 'phosphor-react-native/src/icons/EnvelopeSimple';
+export { LockSimpleIcon } from 'phosphor-react-native/src/icons/LockSimple';

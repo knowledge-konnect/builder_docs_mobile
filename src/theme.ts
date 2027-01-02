@@ -16,6 +16,7 @@ export const colors = {
   primaryText: '#73572D', // links and icons
   soft: '#F3EFE7', // behind icons
   lightGold: '#C9A15B',
+  nameGold: '#D9B877', // Docs in the name, on navy
   dot: '#A69E8E',
   green: '#226C4E',
   amber: '#79500F',
@@ -32,7 +33,7 @@ export const status = {
 };
 
 export const gradients = {
-  navy: 'linear-gradient(180deg, #172127 0%, #2C3B44 55%, #4A4A42 100%)', // behind the login picture
+  navy: 'linear-gradient(180deg, #172127 0%, #1E2A32 30%, #33454F 60%, #8C6B38 100%)', // behind the login picture
   home: 'linear-gradient(180deg, #1E2A32 20%, #33454F 100%)', // starts in the colour behind the clock
 };
 

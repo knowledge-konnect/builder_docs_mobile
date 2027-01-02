@@ -4,15 +4,15 @@ import { inGroup, useInGroup } from '@/components/Group';
 import { IconButton } from '@/components/IconButton';
 import { maxGrow, Text } from '@/components/Text';
 import { text } from '@/en';
-import { EyeIcon, EyeSlashIcon } from '@/icons';
+import { EyeIcon, EyeSlashIcon, type Icon } from '@/icons';
 import { colors, fonts, radius, space } from '@/theme';
 
 export type FieldRef = ComponentRef<typeof TextInput>;
 
-type Props = TextInputProps & { label: string; error?: string; hint?: string; password?: boolean; ref?: Ref<FieldRef>; next?: RefObject<FieldRef | null> };
+type Props = TextInputProps & { label: string; error?: string; hint?: string; password?: boolean; icon?: Icon; ref?: Ref<FieldRef>; next?: RefObject<FieldRef | null> };
 
-// next is the field that the Next key on the keyboard opens
-export function Field({ label, error, hint, password = false, next, ...props }: Props) {
+// icon is only for the pages before the app opens. next is the field that the Next key on the keyboard opens
+export function Field({ label, error, hint, password = false, icon: Icon, next, ...props }: Props) {
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(password);
   const joined = useInGroup();
@@ -21,6 +21,11 @@ export function Field({ label, error, hint, password = false, next, ...props }: 
     <View style={!joined && { gap: space.s }}>
       {!joined && <Text size="strong">{label}</Text>}
       <View style={joined ? [styles.joined, focused && inGroup.focused] : [styles.box, { borderColor }]}>
+        {Icon && !joined && (
+          <View style={{ paddingLeft: 14, pointerEvents: 'none' }}>
+            <Icon size={22} color={colors.primaryText} />
+          </View>
+        )}
         <TextInput
           accessibilityLabel={label}
           maxFontSizeMultiplier={maxGrow}
@@ -30,7 +35,7 @@ export function Field({ label, error, hint, password = false, next, ...props }: 
           secureTextEntry={hidden}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          style={[styles.input, joined ? [inGroup.input, props.multiline && styles.lines] : props.multiline && styles.tall]}
+          style={[styles.input, !!Icon && !joined && { paddingLeft: 10 }, joined ? [inGroup.input, props.multiline && styles.lines] : props.multiline && styles.tall]}
         />
         {joined && (
           <Text size="small" color={error ? colors.red : colors.muted} maxFontSizeMultiplier={1.15} numberOfLines={1} style={inGroup.name}>

@@ -9,8 +9,9 @@ import { SaveFooter } from '@/components/SaveFooter';
 import { SiteScene } from '@/components/SiteScene';
 import { Text } from '@/components/Text';
 import { text } from '@/en';
+import { EnvelopeSimpleIcon, LockSimpleIcon } from '@/icons';
 import { openFirst } from '@/openApp';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 import { useSave } from '@/useSave';
 
 const words = text.login;
@@ -38,15 +39,12 @@ export default function Login() {
         </View>
       }
     >
-      <View style={{ gap: space.xs }}>
-        <Text size="title" accessibilityRole="header">
-          {words.title}
-        </Text>
-        <Text color={colors.muted}>{words.body}</Text>
-      </View>
-      <Field label={words.email} next={passwordField} value={email} onChangeText={setEmail} error={tried && !email.trim() ? words.needEmail : undefined} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-      <Field ref={passwordField} label={words.password} password value={password} onChangeText={setPassword} error={tried && !password ? words.needPassword : undefined} autoCapitalize="none" autoComplete="current-password" onSubmitEditing={submit} />
-      <View style={{ alignItems: 'flex-start', marginTop: -space.m }}>
+      <Text size="title" accessibilityRole="header">
+        {words.title}
+      </Text>
+      <Field icon={EnvelopeSimpleIcon} label={words.email} next={passwordField} value={email} onChangeText={setEmail} error={tried && !email.trim() ? words.needEmail : undefined} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+      <Field icon={LockSimpleIcon} ref={passwordField} label={words.password} password value={password} onChangeText={setPassword} error={tried && !password ? words.needPassword : undefined} autoCapitalize="none" autoComplete="current-password" onSubmitEditing={submit} />
+      <View style={{ alignItems: 'flex-end', marginTop: -space.m }}>
         <Button title={words.forgot} kind="text" onPress={() => router.push('/forgot')} />
       </View>
     </PictureScreen>

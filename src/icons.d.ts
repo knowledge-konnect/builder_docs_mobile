@@ -41,4 +41,6 @@ export {
   WhatsappLogoIcon,
   WifiSlashIcon,
   XIcon,
+  EnvelopeSimpleIcon,
+  LockSimpleIcon,
 } from 'phosphor-react-native';

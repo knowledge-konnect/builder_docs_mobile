@@ -4,12 +4,12 @@ import { View } from 'react-native';
 import { askNewPassword } from '@/api/account';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
+import { PictureScreen } from '@/components/PictureScreen';
 import { SaveFooter } from '@/components/SaveFooter';
-import { Screen } from '@/components/Screen';
+import { SiteScene } from '@/components/SiteScene';
 import { Text } from '@/components/Text';
-import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
-import { CheckCircleIcon } from '@/icons';
+import { CheckCircleIcon, EnvelopeSimpleIcon } from '@/icons';
 import { colors, space } from '@/theme';
 import { useSave } from '@/useSave';
 
@@ -30,21 +30,37 @@ export default function ForgotPassword() {
 
   if (sent) {
     return (
-      <Screen header={<TopBar title={words.sent} />} footer={<Button title={words.back} onPress={back} />}>
+      <PictureScreen picture={<SiteScene />} footer={<Button title={words.back} onPress={back} />}>
         <View style={{ alignItems: 'center', gap: space.m }}>
           <CheckCircleIcon size={64} color={colors.green} weight="fill" />
+          <Text size="title" accessibilityRole="header">
+            {words.sent}
+          </Text>
           <Text style={{ textAlign: 'center' }}>{words.sentBody(email.trim())}</Text>
         </View>
-      </Screen>
+      </PictureScreen>
     );
   }
   return (
-    <Screen header={<TopBar title={words.title} />} footer={<SaveFooter saving={saving} title={words.button} onPress={send} />}>
-      <Text>{words.body}</Text>
-      <Field label={text.login.email} value={email} onChangeText={setEmail} error={tried && !email.trim() ? text.login.needEmail : undefined} keyboardType="email-address" autoCapitalize="none" autoComplete="email" onSubmitEditing={send} />
+    <PictureScreen
+      picture={<SiteScene />}
+      footer={
+        <View>
+          <SaveFooter saving={saving} title={words.button} onPress={send} />
+          <Button title={words.back} kind="link" onPress={back} />
+        </View>
+      }
+    >
+      <View style={{ gap: space.xs }}>
+        <Text size="title" accessibilityRole="header">
+          {words.title}
+        </Text>
+        <Text color={colors.muted}>{words.body}</Text>
+      </View>
+      <Field icon={EnvelopeSimpleIcon} label={text.login.email} value={email} onChangeText={setEmail} error={tried && !email.trim() ? text.login.needEmail : undefined} keyboardType="email-address" autoCapitalize="none" autoComplete="email" onSubmitEditing={send} />
       <Text size="small" color={colors.muted}>
         {words.staff}
       </Text>
-    </Screen>
+    </PictureScreen>
   );
 }

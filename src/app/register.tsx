@@ -9,6 +9,7 @@ import { SaveFooter } from '@/components/SaveFooter';
 import { SiteScene } from '@/components/SiteScene';
 import { Text } from '@/components/Text';
 import { text } from '@/en';
+import { EnvelopeSimpleIcon, LockSimpleIcon, UserIcon } from '@/icons';
 import { openApp } from '@/openApp';
 import { colors, space } from '@/theme';
 import { useSave } from '@/useSave';
@@ -48,9 +49,9 @@ export default function Register() {
         </Text>
         <Text color={colors.muted}>{words.body}</Text>
       </View>
-      <Field label={words.name} next={emailField} value={name} onChangeText={setName} error={tried && !name.trim() ? words.needName : undefined} autoCapitalize="words" autoComplete="name" />
-      <Field ref={emailField} label={text.login.email} next={passwordField} value={email} onChangeText={setEmail} error={tried && !isEmail(email.trim()) ? words.needEmail : undefined} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-      <Field ref={passwordField} label={text.login.password} password value={password} onChangeText={setPassword} hint={text.newPassword.rule} error={tried && password.length < 8 ? text.newPassword.rule : undefined} autoCapitalize="none" autoComplete="new-password" onSubmitEditing={submit} />
+      <Field icon={UserIcon} label={words.name} next={emailField} value={name} onChangeText={setName} error={tried && !name.trim() ? words.needName : undefined} autoCapitalize="words" autoComplete="name" />
+      <Field icon={EnvelopeSimpleIcon} ref={emailField} label={text.login.email} next={passwordField} value={email} onChangeText={setEmail} error={tried && !isEmail(email.trim()) ? words.needEmail : undefined} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+      <Field icon={LockSimpleIcon} ref={passwordField} label={text.login.password} password value={password} onChangeText={setPassword} hint={text.newPassword.rule} error={tried && password.length < 8 ? text.newPassword.rule : undefined} autoCapitalize="none" autoComplete="new-password" onSubmitEditing={submit} />
     </PictureScreen>
   );
 }

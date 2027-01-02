@@ -1,91 +1,72 @@
-import Svg, { Circle, Defs, G, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
-import { BuilderArt } from '@/components/Builder';
-import { colors, fonts } from '@/theme';
+import { useId } from 'react';
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { colors } from '@/theme';
 
-const windows = [0, 1, 2, 3].flatMap((i) => [0, 1].map((floor) => ({ x: 74 + i * 33, y: 166 + floor * 38, on: (i + floor) % 3 !== 1 })));
-// The town behind: x, width, height
-const town = [[-60, 46, 70], [-10, 30, 104], [24, 30, 58], [262, 26, 76], [330, 34, 112], [368, 44, 66], [416, 30, 92]];
-const stars = [[30, -60], [96, -24], [168, -76], [236, -40], [330, -66], [370, -14], [20, 14], [250, -100], [120, -120]];
+const shades = {
+  tallFront: ['#FFFFFF', '#F3E6CC'],
+  tallSide: ['#E3D2AE', '#C4AC7C'],
+  goldFront: ['#E6C588', '#A97F43'],
+  goldSide: ['#946F3A', '#5F4723'],
+  navyFront: ['#52656F', '#2C3941'],
+  navySide: ['#2C3941', '#172127'],
+};
 
-const Tree = ({ x, size = 1 }: { x: number; size?: number }) => (
-  <G transform={`translate(${x} 249) scale(${size})`}>
-    <Path d="M-2 0V-22H2V0z" fill="#73572D" />
-    <Circle cy={-32} r={15} fill={colors.green} />
-    <Circle cx={-9} cy={-24} r={10} fill={colors.green} />
-    <Circle cx={9} cy={-24} r={10} fill="#2E8561" />
+// One side of a building: a flat wall with windows, slanted so that two of them make a corner
+type Wall = { x: number; y: number; width: number; height: number; slant: number; shade: keyof typeof shades; columns: number; rows: number; window: [width: number, height: number]; step: [x: number, y: number]; from: [x: number, y: number]; light: string; dark: string };
+const walls: Wall[] = [
+  { x: 66, y: 110, width: 52, height: 200, slant: -0.3, shade: 'navyFront', columns: 2, rows: 4, window: [14, 16], step: [21, 30], from: [9, 20], light: '#F0D7A6', dark: '#73858E' },
+  { x: 118, y: 94.4, width: 30, height: 200, slant: 0.35, shade: 'navySide', columns: 1, rows: 4, window: [13, 16], step: [20, 30], from: [9, 20], light: '#C9A15B', dark: '#40515B' },
+  { x: 228, y: 96, width: 40, height: 204, slant: -0.3, shade: 'goldSide', columns: 1, rows: 4, window: [14, 17], step: [22, 31], from: [20, 22], light: '#F3DCAE', dark: '#5F4723' },
+  { x: 268, y: 84, width: 54, height: 210, slant: 0.35, shade: 'goldFront', columns: 2, rows: 4, window: [15, 17], step: [23, 31], from: [9, 22], light: '#FFF7E4', dark: '#73572D' },
+  { x: 142, y: 50, width: 54, height: 266, slant: -0.35, shade: 'tallFront', columns: 2, rows: 6, window: [15, 17], step: [23, 31], from: [9, 22], light: '#C9A15B', dark: '#33454F' },
+  { x: 196, y: 31.1, width: 42, height: 266, slant: 0.4, shade: 'tallSide', columns: 2, rows: 6, window: [12, 17], step: [18, 31], from: [6, 22], light: '#8C6B38', dark: '#33454F' },
+];
+
+function WallOf({ x, y, width, height, slant, shade, columns, rows, window: [wide, high], step, from, light, dark, id }: Wall & { id: string }) {
+  return (
+    <G transform={`matrix(1 ${slant} 0 1 ${x} ${y})`}>
+      <Path d={`M0 0H${width}V${height}H0Z`} fill={`url(#${id}${shade})`} />
+      {Array.from({ length: columns * rows }, (_, i) => {
+        const column = i % columns;
+        const row = Math.floor(i / columns);
+        return <Rect key={i} x={from[0] + column * step[0]} y={from[1] + row * step[1]} width={wide} height={high} fill={(row * 2 + column * 3) % 5 < 3 ? light : dark} />;
+      })}
+    </G>
+  );
+}
+
+const Tree = ({ x, size }: { x: number; size: number }) => (
+  <G transform={`translate(${x} 250) scale(${size})`}>
+    <Path d="M0 0V-26" stroke="#73572D" strokeWidth={4} />
+    <Circle cy={-36} r={16} fill={colors.green} />
+    <Path d="M0 -52A16 16 0 0 1 0 -20Z" fill="#2E8561" />
   </G>
 );
 
-// A house being built in the evening, for the login screen. The crane brings the name board and the builder shows his bill.
+// Three buildings in the evening light, above the login form
 export function SiteScene() {
+  const id = useId().replace(/\W/g, ''); // two pages can be open at once, and each needs its own colours
   return (
-    <Svg width="100%" height="100%" viewBox="0 0 390 253" preserveAspectRatio="xMidYMax meet" style={{ overflow: 'visible' }} accessibilityLabel="BuilderDocs">
+    <Svg width="100%" height="100%" viewBox="0 26 390 224" preserveAspectRatio="xMidYMax meet" style={{ overflow: 'visible' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Defs>
-        <RadialGradient id="glow">
-          <Stop offset="0" stopColor={colors.lightGold} stopOpacity={0.5} />
+        <RadialGradient id={`${id}glow`}>
+          <Stop offset="0" stopColor="#F0D7A6" stopOpacity={0.95} />
           <Stop offset="1" stopColor={colors.lightGold} stopOpacity={0} />
         </RadialGradient>
+        {Object.entries(shades).map(([name, [top, bottom]]) => (
+          <LinearGradient key={name} id={id + name} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={top} />
+            <Stop offset="1" stopColor={bottom} />
+          </LinearGradient>
+        ))}
       </Defs>
-
-      {/* evening sky and the town */}
-      {stars.map(([x, y]) => (
-        <Circle key={`${x} ${y}`} cx={x} cy={y} r={1.5} fill={colors.onNavy} opacity={0.7} />
+      <Ellipse cx={195} cy={250} rx={270} ry={150} fill={`url(#${id}glow)`} />
+      <Path d="M34 82a13 13 0 0 1 25 -6a11 11 0 0 1 19 6a8 8 0 0 1 2 15H32a8 8 0 0 1 2 -15zM306 60a13 13 0 0 1 25 -6a11 11 0 0 1 19 6a8 8 0 0 1 2 15H304a8 8 0 0 1 2 -15z" fill={colors.white} opacity={0.25} />
+      {walls.map((wall) => (
+        <WallOf key={wall.shade} id={id} {...wall} />
       ))}
-      <Circle cx={60} cy={150} r={170} fill="url(#glow)" />
-      <Circle cx={60} cy={120} r={34} fill={colors.lightGold} />
-      <G fill={colors.onNavy} opacity={0.16}>
-        <Path d="M-14 66a14 14 0 0 1 26 -6a11 11 0 0 1 20 6a8 8 0 0 1 2 16H-16a8 8 0 0 1 2 -16zM336 92a12 12 0 0 1 23 -5a9 9 0 0 1 17 5a7 7 0 0 1 2 14H334a7 7 0 0 1 2 -14z" />
-      </G>
-      {town.map(([x, wide, high]) => (
-        <G key={x}>
-          <Rect x={x} y={250 - high} width={wide} height={high} fill="#3B4C56" />
-          {[0, 1, 2].map((row) => high > 64 + row * 16 && <Rect key={row} x={x + (row % 2 ? 8 : wide - 14)} y={260 - high + row * 16} width={6} height={8} fill={colors.lightGold} opacity={0.75} />)}
-        </G>
-      ))}
-
-      {/* crane */}
-      <G stroke={colors.lightGold} strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" fill="none">
-        <Path d="M300 250V34M314 250V34M300 34L307 14L314 34" />
-        <Path d="M132 34H350M132 34L307 14L350 34" strokeWidth={3} />
-        <Path d="M300 250L314 226L300 202L314 178L300 154L314 130L300 106L314 82L300 58L314 34" strokeWidth={2} />
-        <Path d="M190 34V58M190 58L142 74M190 58L238 74" strokeWidth={2} />
-      </G>
-      <Rect x={334} y={34} width={20} height={18} rx={2} fill={colors.primary} />
-      <Rect x={296} y={248} width={22} height={4} fill={colors.lightGold} />
-
-      {/* name board */}
-      <Rect x={112} y={74} width={156} height={38} rx={8} fill={colors.white} />
-      <SvgText x={190} y={100} textAnchor="middle" fontFamily={fonts.heading} fontSize={20} fill={colors.navy}>
-        BuilderDocs
-      </SvgText>
-
-      {/* two floors done, the third going up */}
-      <Path d="M70 154V130M84 154V134M128 154V130M142 154V134M186 154V130M200 154V134" stroke={colors.primary} strokeWidth={2.5} />
-      <Rect x={56} y={152} width={160} height={98} fill={colors.page} />
-      <Path d="M186 152H216V250H186z" fill={colors.border} opacity={0.55} />
-      <Path d="M50 150H222V158H50zM56 194H216V198H56z" fill={colors.border} />
-      {windows.map(({ x, y, on }) => (
-        <Rect key={`${x} ${y}`} x={x} y={y} width={22} height={22} rx={2} fill={on ? colors.lightGold : colors.dot} />
-      ))}
-
-      {/* scaffold */}
-      <Path d="M228 250V140M252 250V140M228 168H252M228 196H252M228 224H252M228 224L252 196M228 196L252 168" stroke={colors.dot} strokeWidth={2.5} fill="none" />
-
-      <Tree x={30} />
-      <Tree x={6} size={0.75} />
-      <Tree x={384} size={0.9} />
-
-      {/* sand and bricks */}
-      <Path d="M322 250Q344 214 368 250z" fill="#D9B26B" />
-      <G fill="#B5643C" stroke={colors.navy} strokeWidth={1}>
-        <Path d="M36 240h12v9h-12zM48 240h12v9h-12zM42 231h12v9h-12z" />
-      </G>
-
-      <G transform="translate(196 116) scale(0.3)">
-        <BuilderArt />
-      </G>
-
-      <Rect x={-300} y={249} width={990} height={4} fill={colors.primary} />
+      <Tree x={40} size={0.95} />
+      <Tree x={346} size={0.85} />
     </Svg>
   );
 }
