@@ -1,6 +1,9 @@
 // The lists a quotation is filled from. Same as the website, server/src/shared/constants.ts, so both can show what the other saved.
 export const sectionNames = ['Preliminaries & Site Setup', 'Earthwork & Excavation', 'Foundation', 'PCC Works', 'RCC / Structural Works', 'Reinforcement Steel', 'Masonry', 'Plastering', 'Flooring & Tiling', 'Doors & Windows', 'Plumbing', 'Sanitary Works', 'Electrical Works', 'Painting', 'Miscellaneous Works'];
 export const units = ['Sq.ft', 'Sq.m', 'Rft', 'Nos', 'kg', 'Bag', 'Litre', 'LS / Lump Sum', 'Job'];
+// An invoice also has "nos", which the website writes for a whole amount
+export const invoiceUnits = ['nos', ...units.filter((one) => one !== 'Nos')];
+export const gstRates = [0, 1, 5, 18, 40];
 export const included = ['Site setup', 'Excavation', 'Foundation work', 'RCC structural work', 'Masonry', 'Plastering', 'Flooring', 'Plumbing', 'Electrical', 'Sanitary installation', 'Painting', 'Site cleaning', 'Construction labour', 'Construction materials'];
 export const excluded = ['Building approval charges', 'Government fees', 'Electricity connection charges', 'Water connection charges', 'Borewell', 'Soil testing', 'Lift / Elevator', 'Compound wall', 'Gate', 'Landscaping', 'Interior furniture', 'Modular kitchen', 'Air conditioning', 'Registration / documentation charges', 'Rock excavation'];
 export const floorNames = ['Ground Floor Only', 'G+1', 'G+2', 'G+3', 'G+4', 'G+5'];

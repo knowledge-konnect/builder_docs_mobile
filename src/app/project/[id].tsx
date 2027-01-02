@@ -22,7 +22,7 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees } from '@/format';
-import { ClockCounterClockwiseIcon, EyeIcon, FolderOpenIcon, HandshakeIcon, KeyIcon, ListIcon, PackageIcon, PauseIcon, PencilSimpleIcon, PlayIcon, PlusCircleIcon, ProhibitIcon, UserIcon, WhatsappLogoIcon } from '@/icons';
+import { ClockCounterClockwiseIcon, EyeIcon, FolderOpenIcon, HandshakeIcon, KeyIcon, ListIcon, PackageIcon, PauseIcon, PencilSimpleIcon, PlayIcon, PlusCircleIcon, ProhibitIcon, UserIcon, WhatsappLogoIcon, TrendUpIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 import { showToast } from '@/toast';
 import { useSave } from '@/useSave';
@@ -173,6 +173,7 @@ export default function ProjectPage() {
       <Section title={words.other}>
         <List
           rows={[
+            { key: 'profit', title: text.report.list.projects.title, note: text.report.list.projects.note, icon: TrendUpIcon, onPress: () => router.push(`/report?id=projects&project=${id}`) },
             { key: 'history', title: words.history, note: words.historyNote, icon: ClockCounterClockwiseIcon, onPress: () => router.push(`/history?project=${id}&name=${name}`) },
             { key: 'documents', title: text.documents.title, note: words.documentsNote, icon: FolderOpenIcon, onPress: () => router.push(`/documents?project=${id}&name=${name}`) },
             ...(project.customerId && !over ? [{ key: 'extra', title: text.extra.title, note: words.extraNote, icon: PlusCircleIcon, onPress: () => router.push(`/extra?project=${id}`) }] : []),

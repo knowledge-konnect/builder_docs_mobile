@@ -107,6 +107,7 @@ export default function PersonPage() {
       {type === 'customer' && <List rows={[{ key: 'statement', title: text.statement.title, note: text.statement.note, icon: FileTextIcon, onPress: () => router.push(`/statement?person=${id}`) }]} />}
       {type === 'customer' && <Projects projects={projects} />}
       {type === 'supplier' && <Bills bills={bills} />}
+      {type === 'supplier' && <List rows={[{ key: 'statement', title: text.statement.title, note: text.statement.bills, icon: FileTextIcon, onPress: () => router.push(`/report?id=supplier&person=${id}`) }]} />}
       {type === 'investor' && <Money given={given} />}
     </Screen>
   );

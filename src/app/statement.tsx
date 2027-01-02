@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { me } from '@/api/account';
 import { phoneOf } from '@/api/people';
+import { reportPath } from '@/api/reports';
 import { type Entry, getStatement } from '@/api/statement';
 import { Button } from '@/components/Button';
 import { Choices } from '@/components/Choices';
@@ -21,8 +22,10 @@ import { today } from '@/dates';
 import { text } from '@/en';
 import { dayWithYear, rupees } from '@/format';
 import { ArrowDownLeftIcon, InvoiceIcon, WhatsappLogoIcon } from '@/icons';
-import { colors } from '@/theme';
+import { shareFile } from '@/sharePdf';
+import { colors, space } from '@/theme';
 import { useLoad } from '@/useLoad';
+import { useSave } from '@/useSave';
 
 const words = text.statement;
 type Period = keyof typeof words.periods;
@@ -42,6 +45,7 @@ export default function StatementPage() {
   const from = wrong ? '' : period === 'other' ? days.from : firstDay(period);
   const to = wrong || period !== 'other' ? '' : days.to;
   const { data, failed, load, pull } = useLoad(useCallback(() => getStatement(person, from, to), [person, from, to]));
+  const sending = useSave();
   if (!data || failed) return <Loading failed={failed} retry={load} title={words.title} look="list" />;
 
   const { customer, summary, entries } = data;
@@ -57,7 +61,15 @@ export default function StatementPage() {
     <ListScreen
       pull={pull}
       header={<TopBar title={words.title} note={customer.name} />}
-      footer={entries.length > 0 && <Button title={words.share} kind="whatsapp" icon={WhatsappLogoIcon} onPress={share} />}
+      footer={
+        entries.length > 0 && (
+          <View style={{ gap: space.s }}>
+            {sending.problem !== '' && <Text color={colors.red}>{sending.problem}</Text>}
+            <Button title={text.report.pdf} busy={sending.busy} onPress={() => sending.run(() => shareFile(reportPath({ id: 'customer', contact: person, from, to }, 'pdf'), `${words.title} ${customer.name}`, 'pdf'), sending.stop, text.report.failed)} />
+            <Button title={words.share} kind="whatsapp" icon={WhatsappLogoIcon} onPress={share} />
+          </View>
+        )
+      }
       rows={[...entries].reverse().map(toRow)}
       empty={<Nothing title={words.none} />}
     >

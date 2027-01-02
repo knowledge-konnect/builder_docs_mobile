@@ -17,7 +17,7 @@ export function Totals({ lines }: { lines: Line[] }) {
               {name}
             </Text>
             <Text size={last ? 'heading' : undefined} color={color}>
-              {rupees(amount)}
+              {amount < 0 ? `-${rupees(-amount)}` : rupees(amount)}
             </Text>
           </View>
         );

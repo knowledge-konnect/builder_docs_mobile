@@ -50,3 +50,7 @@ export { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingG
 export { PlusCircleIcon } from 'phosphor-react-native/src/icons/PlusCircle';
 export { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
 export { FlagIcon } from 'phosphor-react-native/src/icons/Flag';
+export { BookOpenIcon } from 'phosphor-react-native/src/icons/BookOpen';
+export { CalendarDotsIcon } from 'phosphor-react-native/src/icons/CalendarDots';
+export { ShareNetworkIcon } from 'phosphor-react-native/src/icons/ShareNetwork';
+export { TrendUpIcon } from 'phosphor-react-native/src/icons/TrendUp';
