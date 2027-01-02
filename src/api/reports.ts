@@ -1,10 +1,9 @@
 import { get } from '@/api/client';
-import { getToCollect, getToPay } from '@/api/money';
-import { getProjects } from '@/api/projects';
 import { today } from '@/dates';
+import type { ReportId } from '@/reportList';
 
 export type Month = { month: string; received: number; spent: number };
-type Monthly = { summary: { totalCollected: number; totalExpenses: number }; monthly: { month: string; collected: number; expenses: number }[] };
+type Monthly = { monthly: { month: string; collected: number; expenses: number }[] };
 
 // This month and the five before it: 2026-08 to 2027-01
 export function lastMonths(): string[] {
@@ -15,17 +14,32 @@ export function lastMonths(): string[] {
   });
 }
 
-// GET /api/reports/monthly for the totals, with the same lists as Home and Projects
-export async function getReport() {
-  const [{ summary, monthly }, projects, collect, pay] = await Promise.all([get<Monthly>('/reports/monthly'), getProjects(), getToCollect(), getToPay()]);
+// GET /api/reports/monthly
+export async function getMonths(): Promise<Month[]> {
+  const { monthly } = await get<Monthly>('/reports/monthly');
   const found = new Map(monthly.map((one) => [one.month, one]));
-  const sum = (list: { amount: number }[]) => list.reduce((total, one) => total + one.amount, 0);
-  return {
-    received: summary.totalCollected,
-    spent: summary.totalExpenses,
-    toCollect: collect.total,
-    toPay: sum(pay),
-    months: lastMonths().map((month): Month => ({ month, received: found.get(month)?.collected ?? 0, spent: found.get(month)?.expenses ?? 0 })),
-    projects,
-  };
+  return lastMonths().map((month) => ({ month, received: found.get(month)?.collected ?? 0, spent: found.get(month)?.expenses ?? 0 }));
 }
+
+// A report as the server gives it. This app only draws it, so its numbers are the website's and the PDF's.
+export type Cell = string | number | null;
+export type Column = { name: string; kind: 'text' | 'date' | 'money' | 'number' | 'percent'; phone?: 'title' | 'note' | 'main' };
+export type ReportRow = { cells: Cell[]; to?: { kind: 'project' | 'invoice' | 'expense' | 'receipt' | 'customer' | 'supplier' | 'office'; id: string }; late?: boolean };
+export type Report = {
+  id: ReportId;
+  title: string;
+  scope: string;
+  from: string | null;
+  to: string | null;
+  figures: { name: string; value: number; kind?: 'money' | 'percent'; tone?: 'good' | 'late' }[];
+  tables: { title: string; columns: Column[]; rows: ReportRow[]; total?: Cell[]; empty: string }[];
+  notes: string[];
+};
+export type ReportAsk = { id: ReportId; from?: string; to?: string; projectId?: string; person?: string; contact?: string };
+
+// GET /api/reports/view/{id}. With format it is the PDF or the Excel file.
+export const reportPath = ({ id, ...ask }: ReportAsk, format?: 'pdf' | 'xlsx') => {
+  const query = Object.entries({ ...ask, format }).filter(([, value]) => value).map(([name, value]) => `${name}=${value}`).join('&');
+  return `/reports/view/${id}${query && `?${query}`}`;
+};
+export const getReport = async (ask: ReportAsk) => (await get<{ report: Report }>(reportPath(ask))).report;

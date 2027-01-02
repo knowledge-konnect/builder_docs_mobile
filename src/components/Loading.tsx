@@ -20,18 +20,22 @@ export function Loading({ failed, retry, title = '', tab = false, look = 'page' 
   return (
     <SafeAreaView edges={['top']} style={styles.page}>
       {look === 'home' && !failed ? <HomeTop /> : <TopBar title={title || (failed ? 'BuilderDocs' : '')} tab={tab} />}
-      {failed ? (
-        <View style={[styles.body, styles.failed]}>
-          <IconBadge icon={failed === 'offline' ? WifiSlashIcon : WarningCircleIcon} size={72} />
-          <Text style={{ textAlign: 'center' }}>{`${text.loadFailed} ${text.problem[failed === true ? 'other' : failed]}`}</Text>
-          <Button title={text.tryAgain} onPress={retry} />
-        </View>
-      ) : (
-        <Shapes look={look} />
-      )}
+      <LoadingPart failed={failed} retry={retry} look={look} />
     </SafeAreaView>
   );
 }
+
+// The same for a part of a page that is open already, like a report below its choices
+export const LoadingPart = ({ failed, retry, look = 'page' }: Omit<Props, 'title' | 'tab'>) =>
+  failed ? (
+    <View style={[styles.body, styles.failed]}>
+      <IconBadge icon={failed === 'offline' ? WifiSlashIcon : WarningCircleIcon} size={72} />
+      <Text style={{ textAlign: 'center' }}>{`${text.loadFailed} ${text.problem[failed === true ? 'other' : failed]}`}</Text>
+      <Button title={text.tryAgain} onPress={retry} />
+    </View>
+  ) : (
+    <Shapes look={look} />
+  );
 
 const shine = `linear-gradient(90deg, ${colors.white}00 0%, ${colors.white}B3 50%, ${colors.white}00 100%)`;
 

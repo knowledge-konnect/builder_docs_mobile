@@ -93,6 +93,11 @@ export const cancelMoney = (id: string, reason: string) => remove(`/investor-con
 
 export type InProject = { projectId: string; project: string; amount: number };
 
+type Change = { field: 'amount' | 'contributionDate' | 'referenceNumber' | 'notes'; from: string | number | null; to: string | number | null };
+export type MoneyEvent = { type: 'created' | 'edited' | 'voided'; at: string | null; by: string | null; changes?: Change[]; reason?: string | null };
+// GET /api/investor-contributions/{id}/history: who added and changed it, and what
+export const getMoneyHistory = async (id: string) => (await get<{ history: MoneyEvent[] }>(`/investor-contributions/${id}/history`)).history;
+
 // GET /api/investor-contributions/all: what one investor gave, for each project
 export async function getGivenBy(contactId: string, email: string): Promise<InProject[]> {
   const { contributions } = await get<{ contributions: { projectId: string; projectName: string | null; partyId: string | null; investorEmail: string | null; amount: number }[] }>('/investor-contributions/all');

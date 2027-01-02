@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { getMe, me, saveMe } from '@/api/account';
+import { getMe, getPlan, me, saveMe } from '@/api/account';
 import { Button } from '@/components/Button';
 import { Facts } from '@/components/Facts';
 import { Field } from '@/components/Field';
@@ -9,9 +9,12 @@ import { Group } from '@/components/Group';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
+import { dayOf } from '@/dates';
 import { text } from '@/en';
+import { dayWithYear } from '@/format';
 import { colors, space } from '@/theme';
 import { showToast } from '@/toast';
+import { useLoad } from '@/useLoad';
 import { useSave } from '@/useSave';
 
 const words = text.account;
@@ -19,6 +22,8 @@ const words = text.account;
 export function Profile() {
   const person = me();
   const opening = useSave();
+  // Shown for the owner, and left out when it cannot load
+  const { data: plan } = useLoad(useCallback(() => (me()?.role === 'staff' ? Promise.resolve(undefined) : getPlan().catch(() => undefined)), []));
   const [editing, setEditing] = useState<{ name: string; phone: string }>();
   if (!person) return null;
   return (
@@ -29,6 +34,7 @@ export function Profile() {
           [words.email, person.email],
           [words.company, person.company],
           [words.role, words.roles[person.role]],
+          ...(plan ? [[words.plan, [words.plans[plan.plan], plan.limit !== null ? words.used(plan.used, plan.limit) : plan.currentPeriodEnd && words.until(dayWithYear(dayOf(plan.currentPeriodEnd)))].filter(Boolean).join('\n')] as [string, string]] : []),
         ]}
       />
       {opening.problem !== '' && (

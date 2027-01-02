@@ -11,10 +11,12 @@ import { Menu } from '@/components/Menu';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
 import { Select } from '@/components/Select';
+import { Sheet } from '@/components/Sheet';
+import { MoneyHistory } from '@/components/MoneyHistory';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
-import { ProhibitIcon } from '@/icons';
+import { ClockCounterClockwiseIcon, ProhibitIcon } from '@/icons';
 import { colors } from '@/theme';
 import { showToast } from '@/toast';
 import { useAdded } from '@/useAdded';
@@ -37,6 +39,7 @@ function Form({ projectId, data, id }: { projectId: string; data: MoneyData; id?
   const added = useAdded(data.others.map((one) => one.id));
   const amountField = useRef<FieldRef>(null);
   const saving = useSave();
+  const [showing, setShowing] = useState(false);
   const form: MoneyForm = { ...typed, investor: added.added ? `contact-${added.added}` : typed.investor };
   const set = (change: Partial<MoneyForm>) => setForm({ ...form, ...change });
   const changed = JSON.stringify(form) !== JSON.stringify(before);
@@ -49,10 +52,13 @@ function Form({ projectId, data, id }: { projectId: string; data: MoneyData; id?
       async () => (id ? changed && changeMoney(id, before, form) : addMoney(projectId, form, data.others)),
       () => done(text.saved),
     );
-  const menu = id && <Menu items={[{ title: words.cancel, icon: ProhibitIcon, ask: { title: words.cancel, note: words.cancelNote, button: words.cancel, reason: true, run: (reason) => cancelMoney(id, reason), done: () => done(words.cancelled) } }]} />;
+  const menu = id && <Menu items={[{ title: words.changes, icon: ClockCounterClockwiseIcon, onPress: () => setShowing(true) }, { title: words.cancel, icon: ProhibitIcon, ask: { title: words.cancel, note: words.cancelNote, button: words.cancel, reason: true, run: (reason) => cancelMoney(id, reason), done: () => done(words.cancelled) } }]} />;
   return (
     <Screen header={<TopBar title={id ? words.edit : words.add} note={id ? data.investors.find((one) => one.id === form.investor)?.name : undefined} right={menu} />} footer={<SaveFooter saving={saving} title={words.save} missing={!form.amount ? text.needAmount : !form.investor && words.needWho} onMissing={!form.amount ? () => amountField.current?.focus() : undefined} onPress={save} />}>
       <LeaveGuard when={changed && !saving.busy} />
+      <Sheet title={words.changes} open={showing} close={() => setShowing(false)}>
+        {showing && id && <MoneyHistory id={id} />}
+      </Sheet>
       <AmountInput ref={amountField} label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
       <Group>
         {!id && (
