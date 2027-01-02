@@ -266,6 +266,8 @@ export const post = <T>(path: string, body: unknown) => changing(() => loggedIn<
 
 export const put = <T>(path: string, body: unknown) => changing(() => loggedIn<T>(() => sendOnce(path, { method: 'PUT', body })));
 
+export const patch = <T>(path: string, body: unknown) => changing(() => loggedIn<T>(() => sendOnce(path, { method: 'PATCH', body })));
+
 export const remove = (path: string, body?: unknown) => changing(() => loggedIn<void>(() => sendOnce(path, { method: 'DELETE', body })));
 
 // The company's new name, for the screens and messages

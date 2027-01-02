@@ -14,7 +14,7 @@ export async function getExpenseTypes() {
 }
 
 // A bill is paid to a supplier later. Any other expense is paid, or not paid yet.
-export type ExpenseForm = { projectId: string; type: string; amount: number | null; date: string; bill: boolean; paid: boolean; supplierId: string; dueOn: string; paidTo: string; number: string; note: string };
+export type ExpenseForm = { projectId: string; type: string; amount: number | null; date: string; bill: boolean; paid: boolean; supplierId: string; dueOn: string; paidTo: string; number: string; note: string; orderId?: string };
 
 const toBody = (form: ExpenseForm, types: ExpenseType[]) => ({
   projectId: form.projectId,
@@ -24,7 +24,7 @@ const toBody = (form: ExpenseForm, types: ExpenseType[]) => ({
   billAmount: form.amount ?? 0,
   billDate: form.date,
   supplierBillNumber: form.number.trim() || null,
-  ...(form.bill ? { expenseType: 'supplier_bill', supplierPartyId: form.supplierId || null, dueDate: form.dueOn || null } : { expenseType: 'direct', status: form.paid ? 'paid' : 'unpaid', supplierName: form.paidTo.trim() || null }),
+  ...(form.bill ? { expenseType: 'supplier_bill', supplierPartyId: form.supplierId || null, dueDate: form.dueOn || null, ...(form.orderId && { purchaseOrderId: form.orderId }) } : { expenseType: 'direct', status: form.paid ? 'paid' : 'unpaid', supplierName: form.paidTo.trim() || null }),
 });
 
 // POST /api/project-expenses

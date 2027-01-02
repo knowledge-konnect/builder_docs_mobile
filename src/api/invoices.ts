@@ -1,5 +1,5 @@
 import { get, put, remove, saveMoney } from '@/api/client';
-import { type Advance, getAdvances, getPayers, type Payer } from '@/api/money';
+import { type Advance, findPayer, getAdvances, getPayers, type Payer } from '@/api/money';
 import { getPayingCustomers } from '@/api/people';
 import { changes } from '@/changes';
 import { addDays, today } from '@/dates';
@@ -120,7 +120,7 @@ export async function getInvoiceForm(id?: string, from = '') {
   const [item] = row?.items ?? [];
   const fixed = !!row && !(row.items.length === 1 && Number(item.quantity) === 1 && !Number(item.tax_percentage) && !Number(row.discount_amount) && !Number(row.discount_percentage) && !row.is_gst_invoice);
   const list: Payer[] = [...payers];
-  const payerId = row ? (row.project_id ?? row.customer_id) : from;
+  const payerId = row ? (findPayer(payers, row.project_id, row.customer_id)?.id ?? row.project_id ?? row.customer_id) : from;
   if (row && !list.some((one) => one.id === payerId)) {
     const customer = (await getPayingCustomers()).find((one) => one.id === row.customer_id);
     list.push({ id: payerId, customerId: row.customer_id, projectId: row.project_id ?? undefined, name: customer?.name ?? '', phone: customer?.phone ?? '', project: text.noProject, amount: 0, advance: 0 });

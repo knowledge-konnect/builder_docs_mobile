@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { getInvoiceForm, type InvoiceData, type InvoiceForm, saveInvoice } from '@/api/invoices';
+import { payerOption } from '@/api/money';
 import { AmountInput } from '@/components/AmountInput';
 import { Button } from '@/components/Button';
 import { DayField, paidDays } from '@/components/DayField';
@@ -83,7 +84,7 @@ function Form({ data }: { data: InvoiceData }) {
         <AmountInput label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
       )}
       <Group>
-        <Select label={words.from} options={payers.map(({ id: value, name, project, projectId }) => (projectId ? { value, title: project, note: name } : { value, title: name, note: project }))} value={form.payerId} onChange={(payerId) => set({ payerId })} />
+        <Select label={words.from} options={payers.map(payerOption)} value={form.payerId} onChange={(payerId) => set({ payerId })} />
         {!fixed && <Field label={words.work} placeholder={words.workExample} value={form.work} onChangeText={(work) => set({ work })} maxLength={300} />}
         <DayField label={words.date} value={form.date} onChange={(date) => set({ date })} {...paidDays()} />
         <DayField label={words.dueOn} value={form.dueOn} onChange={(dueOn) => set({ dueOn })} quick={[7, 15, 30].map((days) => ({ title: text.expense.days(days), day: addDays(form.date, days) }))} error={wrongDue ? words.wrongDue : undefined} optional />

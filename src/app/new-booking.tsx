@@ -1,0 +1,210 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { View } from 'react-native';
+import { type BookingData, type BookingForm, getBookingForm, getFlats, type Part, priceOf, saveBooking } from '@/api/flats';
+import { AmountInput } from '@/components/AmountInput';
+import { Button } from '@/components/Button';
+import { Choices } from '@/components/Choices';
+import { DayField, paidDays } from '@/components/DayField';
+import { Field } from '@/components/Field';
+import { Fold, Group } from '@/components/Group';
+import { LeaveGuard } from '@/components/LeaveGuard';
+import { List } from '@/components/List';
+import { Loading } from '@/components/Loading';
+import { Nothing } from '@/components/Nothing';
+import { SaveFooter } from '@/components/SaveFooter';
+import { Screen } from '@/components/Screen';
+import { Section } from '@/components/Section';
+import { Select } from '@/components/Select';
+import { Sheet } from '@/components/Sheet';
+import { Text } from '@/components/Text';
+import { Totals } from '@/components/Totals';
+import { TopBar } from '@/components/TopBar';
+import { addDays, today } from '@/dates';
+import { text } from '@/en';
+import { dayWithYear, rupees } from '@/format';
+import { PlusIcon } from '@/icons';
+import { colors, space } from '@/theme';
+import { showToast } from '@/toast';
+import { useAdded } from '@/useAdded';
+import { useLoad } from '@/useLoad';
+import { useSave } from '@/useSave';
+
+const words = text.booking;
+const stages = Object.keys(words.parts); // the website's list
+const decimal = (typed: string) => typed.replace(/[^\d.]/g, '');
+
+// A flat for a buyer, or with edit the booking with that id
+export default function NewBooking() {
+  const { project, flat, edit } = useLocalSearchParams<{ project?: string; flat?: string; edit?: string }>();
+  const { data, failed, load } = useLoad(useCallback(() => getBookingForm(edit, project, flat), [edit, project, flat]));
+  const title = edit ? words.edit : words.add;
+  if (!data || failed) return <Loading failed={failed} retry={load} title={title} />;
+  if (!data.saved && !data.projects.length) {
+    return (
+      <Screen header={<TopBar title={title} />}>
+        <Nothing picture title={words.noProject} />
+      </Screen>
+    );
+  }
+  return <Form data={data} title={title} />;
+}
+
+function Form({ data, title }: { data: BookingData; title: string }) {
+  const [opened] = useState(data);
+  const { form: before, saved, projects } = opened;
+  const [typed, setForm] = useState(before);
+  const [flats, setFlats] = useState(opened.flats);
+  const [open, setOpen] = useState<number>(); // the payment of the plan that is open. parts.length is a new one.
+  const added = useAdded(data.buyers.map((one) => one.id));
+  const saving = useSave();
+  const drafting = useSave();
+  const loading = useSave();
+  const form: BookingForm = { ...typed, buyerId: added.added ?? typed.buyerId };
+  const set = (change: Partial<BookingForm>) => setForm({ ...form, ...change });
+
+  const buyer = data.buyers.find((one) => one.id === form.buyerId);
+  const free = flats.filter((one) => one.state !== 'booked' || one.id === before.flatId);
+  const price = form.agreed ?? priceOf(Number(form.area) || 0, Number(form.rate) || 0);
+  const planned = form.parts.reduce((sum, one) => sum + one.amount, 0);
+  const rest = Math.round((price - planned) * 100) / 100;
+  const missing = !form.projectId
+    ? words.chooseProject
+    : !form.flatId
+      ? words.chooseFlat
+      : !saved && !buyer
+        ? words.chooseBuyer
+        : buyer && !buyer.phone
+          ? text.personForm.phoneFirst(buyer.name)
+          : !(Number(form.area) > 0)
+            ? words.needArea
+            : !(Number(form.rate) > 0)
+              ? words.needRate
+              : !form.parts.length
+                ? words.needPlan
+                : rest < 0 && words.tooMuch;
+
+  const save = (draft: boolean) =>
+    (draft ? drafting : saving).run(
+      () => saveBooking(form, { ...opened, buyers: data.buyers }, flats, saved ? saved.state : draft ? 'Draft' : 'Confirmed'),
+      (id) => {
+        showToast(text.saved);
+        if (saved) router.back();
+        else router.replace(`/booking/${id}`);
+      },
+    );
+  const chooseProject = (projectId: string) => {
+    set({ projectId, flatId: '' });
+    setFlats([]);
+    loading.run(() => getFlats(projectId), (found) => {
+      loading.stop();
+      setFlats(found);
+    }, text.loadFailed);
+  };
+  const closePart = (parts: Part[]) => {
+    set({ parts });
+    setOpen(undefined);
+  };
+
+  return (
+    <Screen
+      header={<TopBar title={title} note={saved ? `${saved.buyer}, ${text.flats.flat(saved.flat)}` : undefined} />}
+      footer={
+        <View>
+          <SaveFooter saving={{ busy: saving.busy, problem: saving.problem || drafting.problem || loading.problem }} title={saved ? words.saveEdit : words.save} missing={missing} onPress={() => !drafting.busy && save(false)} />
+          {!saved && !missing && <Button title={words.saveDraft} kind="link" busy={drafting.busy} disabled={saving.busy} onPress={() => save(true)} />}
+        </View>
+      }
+    >
+      <LeaveGuard when={JSON.stringify(form) !== JSON.stringify(before) && !saving.busy && !drafting.busy} />
+      <Group>
+        {!saved && projects.length > 1 && <Select label={text.project} placeholder={words.chooseProject} options={projects.map((one) => ({ value: one.id, title: one.name }))} value={form.projectId} onChange={chooseProject} />}
+        <Select
+          label={words.flat}
+          placeholder={words.chooseFlat}
+          options={free.map((one) => ({ value: one.id, title: one.number, note: [one.block, one.floor !== null && text.flats.floor(one.floor), one.share === 'landowner' ? text.flats.landowner : one.state === 'allocated' && text.flats.states.allocated].filter(Boolean).join(', ') }))}
+          value={form.flatId}
+          onChange={(flatId) => set({ flatId })}
+        />
+        {!saved && (
+          <Select
+            label={words.buyer}
+            placeholder={words.chooseBuyer}
+            options={data.buyers.map((one) => ({ value: one.id, title: one.name, note: one.phone }))}
+            value={form.buyerId}
+            onChange={(buyerId) => {
+              added.stop();
+              setForm({ ...form, buyerId });
+            }}
+            add={{
+              title: words.addBuyer,
+              onPress: () => {
+                setForm(form);
+                added.watch();
+                router.push('/new-person?type=customer');
+              },
+            }}
+          />
+        )}
+        <Field label={words.area} value={form.area} onChangeText={(area) => set({ area: decimal(area) })} keyboardType="decimal-pad" maxLength={10} />
+        <Field label={words.rate} value={form.rate} onChangeText={(rate) => set({ rate: decimal(rate) })} keyboardType="decimal-pad" maxLength={10} />
+      </Group>
+      {form.projectId !== '' && !loading.busy && !loading.problem && free.length === 0 && <Text color={colors.amber}>{words.noFlats}</Text>}
+
+      <Section title={words.plan}>
+        <Text size="small" color={colors.muted}>
+          {words.planNote}
+        </Text>
+        {form.parts.length > 0 && <List rows={form.parts.map((one, i) => ({ key: String(i), title: words.parts[one.stage] ?? one.stage, note: one.dueOn ? dayWithYear(one.dueOn) : undefined, right: <Text size="strong">{rupees(one.amount)}</Text>, onPress: () => setOpen(i) }))} />}
+        <Button title={words.addPart} kind="outline" icon={PlusIcon} onPress={() => setOpen(form.parts.length)} />
+      </Section>
+      {price > 0 && <Totals lines={[{ name: words.planned, amount: planned }, ...(rest > 0 ? [{ name: words.notPlanned, amount: rest, color: colors.amber }] : []), { name: words.value, amount: price }]} />}
+      {rest < 0 && price > 0 && <Text color={colors.red}>{words.tooMuch}</Text>}
+
+      <Section title={text.moreDetails}>
+        <Group>
+          <DayField label={text.date} value={form.date} onChange={(date) => set({ date })} {...paidDays()} />
+          <Fold title={words.agreed} shows={form.agreed ? rupees(form.agreed) : undefined}>
+            <AmountInput label={words.agreed} value={form.agreed} onChange={(agreed) => set({ agreed })} />
+          </Fold>
+          <Fold title={words.more} shows={[form.bookingId, form.pan].filter(Boolean).join(', ')}>
+            <Field label={words.pan} value={form.pan} onChangeText={(pan) => set({ pan: pan.toUpperCase() })} autoCapitalize="characters" autoCorrect={false} maxLength={20} />
+            <Field label={words.bookingId} value={form.bookingId} onChangeText={(bookingId) => set({ bookingId })} autoCapitalize="characters" autoCorrect={false} maxLength={50} />
+            <Field label={words.terms} value={form.note} onChangeText={(note) => set({ note })} multiline />
+          </Fold>
+        </Group>
+      </Section>
+
+      <Sheet title={words.part} open={open !== undefined} close={() => setOpen(undefined)}>
+        {open !== undefined && (
+          <PartForm
+            part={form.parts[open]}
+            next={stages.find((one) => !form.parts.some((part) => part.stage === one)) ?? stages[0]}
+            rest={rest}
+            save={(part) => closePart([...form.parts.slice(0, open), part, ...form.parts.slice(open + 1)])}
+            remove={() => closePart(form.parts.filter((_, i) => i !== open))}
+          />
+        )}
+      </Sheet>
+    </Screen>
+  );
+}
+
+function PartForm({ part, next, rest, save, remove }: { part?: Part; next: string; rest: number; save: (part: Part) => void; remove: () => void }) {
+  const [now, setNow] = useState<Omit<Part, 'amount'> & { amount: number | null }>(part ?? { stage: next, amount: null, dueOn: '', state: 'Pending' });
+  const set = (change: Partial<typeof now>) => setNow({ ...now, ...change });
+  const names = [...stages, ...(stages.includes(now.stage) || !now.stage ? [] : [now.stage])];
+  return (
+    <View style={{ gap: space.l, paddingVertical: space.m }}>
+      <Group>
+        <Select label={words.part} options={names.map((value) => ({ value, title: words.parts[value] ?? value }))} value={now.stage} onChange={(stage) => set({ stage })} />
+        <AmountInput label={text.amount} value={now.amount} onChange={(amount) => set({ amount })} />
+        <DayField label={words.due} value={now.dueOn} onChange={(dueOn) => set({ dueOn })} quick={[0, 1, 3, 6].map((months) => ({ title: months ? text.inMonths(months) : text.todayOnly, day: addDays(today(), 0, months) }))} optional />
+        {part && <Choices label={words.partState} options={[...Object.keys(words.partStates), ...(words.partStates[now.state] ? [] : [now.state])].map((value) => ({ value, title: words.partStates[value] ?? value }))} value={now.state} onChange={(state) => set({ state })} />}
+      </Group>
+      {!part && rest > 0 && <Button title={`${words.notPlanned}: ${rupees(rest)}`} kind="link" onPress={() => set({ amount: rest })} />}
+      <Button title={text.done} disabled={!now.amount || !now.stage} onPress={() => save({ ...now, amount: now.amount ?? 0 })} />
+      {part && <Button title={words.removePart} kind="danger" onPress={remove} />}
+    </View>
+  );
+}

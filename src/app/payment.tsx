@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { changePayment, getPayers, getReceipt, type Payer, type PaymentForm, savePayment } from '@/api/money';
+import { changePayment, getPayers, getReceipt, type Payer, payerOption, type PaymentForm, savePayment } from '@/api/money';
 import { AmountInput } from '@/components/AmountInput';
 import { DayField, paidDays } from '@/components/DayField';
 import { Field } from '@/components/Field';
@@ -23,9 +23,9 @@ import { useSave } from '@/useSave';
 
 const words = text.payment;
 
-// Money from a customer. from is a payer's id. With edit, it changes the payment with that id.
+// Money from a customer. from is a payer's id, or a project's with the id of the customer. With edit, it changes the payment with that id.
 export default function PaymentReceived() {
-  const { from = '', edit } = useLocalSearchParams<{ from?: string; edit?: string }>();
+  const { from = '', customer, edit } = useLocalSearchParams<{ from?: string; customer?: string; edit?: string }>();
   const { data, failed, load } = useLoad(useCallback(() => Promise.all([getPayers(), edit ? getReceipt(edit) : undefined]), [edit]));
   const title = edit ? words.edit : words.title;
   if (!data || failed) return <Loading failed={failed} retry={load} title={title} />;
@@ -37,7 +37,9 @@ export default function PaymentReceived() {
       </Screen>
     );
   }
-  const payerId = payers.some((one) => one.id === from) ? from : payers[0].id;
+  // With more than one buyer in a project, the person has to choose who paid
+  const near = payers.filter((one) => one.id === from || (one.projectId === from && (!customer || one.customerId === customer)));
+  const payerId = from ? (near.length === 1 ? near[0].id : '') : payers[0].id;
   return <Form payers={payers} first={receipt?.form ?? { payerId, amount: null, paidBy: 'upi', date: today(), reference: '', note: '', number: '' }} id={edit} />;
 }
 
@@ -60,12 +62,12 @@ function Form({ payers, first, id }: { payers: Payer[]; first: PaymentForm; id?:
   };
 
   return (
-    <Screen header={<TopBar title={id ? words.edit : words.title} />} footer={<SaveFooter saving={saving} title={words.save} missing={!form.amount && text.needAmount} onPress={save} />}>
+    <Screen header={<TopBar title={id ? words.edit : words.title} />} footer={<SaveFooter saving={saving} title={words.save} missing={!form.amount ? text.needAmount : !id && !payer && words.needFrom} onPress={save} />}>
       <LeaveGuard when={JSON.stringify({ ...form, payerId: '' }) !== JSON.stringify({ ...before, payerId: '' }) && !saving.busy} />
       <AmountInput label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
       {!id && payer && <FullAmount title={payer.name} note={payer.amount ? words.toCollect(rupees(payer.amount)) : words.nothingToCollect} onPress={payer.amount ? () => set({ amount: payer.amount }) : undefined} />}
       <Group>
-        <Select label={words.from} options={payers.map(({ id: value, name, project, projectId }) => (projectId ? { value, title: project, note: name } : { value, title: name, note: project }))} value={form.payerId} onChange={(payerId) => set({ payerId, ...(!id && { amount: null }) })} />
+        <Select label={words.from} placeholder={words.needFrom} options={payers.map(payerOption)} value={form.payerId} onChange={(payerId) => set({ payerId, ...(!id && { amount: null }) })} />
         <PaidByChoices label={words.how} value={form.paidBy} onChange={(paidBy) => set({ paidBy })} />
         <DayField label={text.date} value={form.date} onChange={(date) => set({ date })} {...paidDays()} />
         <Fold title={words.more} shows={[form.reference, form.note].filter(Boolean).join(', ')}>
