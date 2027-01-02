@@ -2,13 +2,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { type Due, getToPay } from '@/api/money';
-import { getCustomerIds, getPerson, type PersonType } from '@/api/people';
+import { getCustomerIds, getPerson, type PersonType, removePerson } from '@/api/people';
 import { getProjects, type Project } from '@/api/projects';
 import { Button } from '@/components/Button';
 import { Facts } from '@/components/Facts';
-import { IconButton } from '@/components/IconButton';
 import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
+import { Menu } from '@/components/Menu';
 import { Nothing } from '@/components/Nothing';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
@@ -17,8 +17,9 @@ import { TopBar } from '@/components/TopBar';
 import { callPhone, openWhatsApp } from '@/contact';
 import { text } from '@/en';
 import { dueWords, rupees } from '@/format';
-import { PencilSimpleIcon, PhoneIcon, WhatsappLogoIcon } from '@/icons';
+import { PencilSimpleIcon, PhoneIcon, ProhibitIcon, WhatsappLogoIcon } from '@/icons';
 import { colors, space, status } from '@/theme';
+import { showToast } from '@/toast';
 import { useLoad } from '@/useLoad';
 
 const words = text.person;
@@ -38,12 +39,34 @@ export default function PersonPage() {
   const { data, failed, load, pull } = useLoad(useCallback(() => getAll(id, type), [id, type]));
   if (!data || failed) return <Loading failed={failed} retry={load} />;
   const { person, projects, bills } = data;
-  const facts = ([[words.phone, person.phone], [words.email, person.email], [words.address, [person.address, person.place].filter(Boolean).join(', ')], [words.gst, person.gst]] as [string, string][]).filter(([, value]) => value);
+  const facts = ([[words.phone, person.phone], [words.email, person.email], [words.address, [person.address, person.city, person.state, person.pin].filter(Boolean).join(', ')], [text.personForm.contactName, person.contactName], [text.personForm.notes, person.notes], [words.gst, person.gst]] as [string, string][]).filter(([, value]) => value);
+
+  const menu = (
+    <Menu
+      items={[
+        { title: text.personForm.edit, icon: PencilSimpleIcon, onPress: () => router.push(`/new-person?edit=${id}&type=${type}`) },
+        {
+          title: text.personForm.remove,
+          icon: ProhibitIcon,
+          ask: {
+            title: text.personForm.removeTitle(person.name),
+            note: text.personForm.removeNote,
+            button: text.personForm.remove,
+            run: () => removePerson(id),
+            done: () => {
+              showToast(text.personForm.removed);
+              router.back();
+            },
+          },
+        },
+      ]}
+    />
+  );
 
   return (
     <Screen
       pull={pull}
-      header={<TopBar title={person.name} note={person.place} right={<IconButton icon={PencilSimpleIcon} color={colors.white} label={text.newPerson.edit} onPress={() => router.push(`/edit-person?id=${id}`)} />} />}
+      header={<TopBar title={person.name} note={person.city} right={menu} />}
       footer={
         type === 'customer' && (
           <View style={styles.row}>

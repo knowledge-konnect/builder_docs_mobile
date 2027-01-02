@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { IconButton } from '@/components/IconButton';
 import { Text } from '@/components/Text';
-import { addDays } from '@/dates';
+import { addDays, today } from '@/dates';
 import { text } from '@/en';
 import { fullDay, monthYear } from '@/format';
 import { CaretLeftIcon, CaretRightIcon } from '@/icons';
@@ -11,7 +11,7 @@ import { colors } from '@/theme';
 type Props = { value: string; first: string; last: string; onChange: (day: string) => void };
 
 export function Calendar({ value, first, last, onChange }: Props) {
-  const [start, setStart] = useState(`${value.slice(0, 7)}-01`); // first day of the month on screen
+  const [start, setStart] = useState(`${(value || today()).slice(0, 7)}-01`); // first day of the month on screen
   const next = addDays(start, 0, 1);
   const [year, month] = start.split('-').map(Number);
   const blanks = new Date(year, month - 1, 1).getDay();

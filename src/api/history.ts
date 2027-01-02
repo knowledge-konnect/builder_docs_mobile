@@ -5,7 +5,7 @@ import { text } from '@/en';
 export const pageSize = 30;
 
 // One payment from a customer, or one expense
-export type Entry = { id: string; name: string; project: string; amount: number; date: string; cancelled: boolean; paidBy?: PaidBy | 'other'; left: number; bill: boolean };
+export type Entry = { id: string; projectId: string; name: string; project: string; amount: number; date: string; cancelled: boolean; paidBy?: PaidBy | 'other'; left: number; bill: boolean };
 
 const page = (number: number, projectId?: string) => `?page=${number}&limit=${pageSize}${projectId ? `&projectId=${projectId}` : ''}`;
 
@@ -14,16 +14,17 @@ type ReceiptRow = { id: string; amount: number; receivedDate: string; paymentMet
 // GET /api/receipts, newest first
 export async function getReceived(number: number, projectId?: string): Promise<Entry[]> {
   const { receipts } = await get<{ receipts: ReceiptRow[] }>(`/receipts${page(number, projectId)}`);
-  return receipts.map((one) => ({ id: one.id, name: one.customer?.name ?? '', project: one.project?.name ?? text.noProject, amount: one.amount, date: one.receivedDate?.slice(0, 10) ?? '', cancelled: !!one.voidedAt, paidBy: one.paymentMethod, left: 0, bill: false }));
+  return receipts.map((one) => ({ id: one.id, projectId: '', name: one.customer?.name ?? '', project: one.project?.name ?? text.noProject, amount: one.amount, date: one.receivedDate?.slice(0, 10) ?? '', cancelled: !!one.voidedAt, paidBy: one.paymentMethod, left: 0, bill: false }));
 }
 
-type ExpenseRow = { id: string; supplier_name: string | null; description: string | null; category: string | null; expense_type: string; bill_amount: number; bill_date: string | null; created_at: string; status: string; outstanding_amount: number; project: { name: string } | null };
+type ExpenseRow = { id: string; project_id: string; supplier_name: string | null; description: string | null; category: string | null; expense_type: string; bill_amount: number; bill_date: string | null; created_at: string; status: string; outstanding_amount: number; project: { name: string } | null };
 
 // GET /api/project-expenses, newest first. left is what is not paid yet.
 export async function getSpent(number: number, projectId?: string): Promise<Entry[]> {
   const { expenses } = await get<{ expenses: ExpenseRow[] }>(`/project-expenses${page(number, projectId)}`);
   return expenses.map((one) => ({
     id: one.id,
+    projectId: one.project_id,
     name: one.supplier_name || one.description || one.category || '',
     project: one.project?.name ?? text.noProject,
     amount: Number(one.bill_amount),

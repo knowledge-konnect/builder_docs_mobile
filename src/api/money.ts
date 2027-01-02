@@ -1,6 +1,7 @@
-import { get, saveMoney } from '@/api/client';
+import { get, put, remove, saveMoney } from '@/api/client';
 import { getPayingCustomers, getSuppliers, phoneOf } from '@/api/people';
 import { getProjects } from '@/api/projects';
+import { changes } from '@/changes';
 import { text } from '@/en';
 
 // Same names as the API
@@ -10,7 +11,7 @@ export type PaidBy = 'cash' | 'upi' | 'bank_transfer' | 'cheque';
 export type Due = { id: string; name: string; phone: string; project: string; amount: number; dueOn?: string; contactId?: string };
 const byDay = (a: Due, b: Due) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999');
 
-// Who can pay: each project's customer, and customers with an invoice that is not for a project.
+// Who can pay: each project's customer, customers with an invoice that is not for a project, and customers without a project.
 // amount is what is pending, and advance what was paid above it.
 export type Payer = Due & { customerId: string; projectId?: string; advance: number };
 
@@ -19,7 +20,11 @@ type ReceiptRow = {
   id: string;
   projectId: string | null;
   customerId: string | null;
+  receiptNumber: string;
+  referenceNumber: string | null;
+  notes: string | null;
   amount: number;
+  allocatedAmount: number;
   unallocatedAmount: number;
   voidedAt: string | null;
   receivedDate: string;
@@ -51,8 +56,10 @@ export async function getPayers(): Promise<Payer[]> {
     return { id, customerId, projectId, name: person?.name ?? '', phone: person?.phone ?? '', project, amount, advance, dueOn };
   };
 
-  const withoutProject = [...new Set(unpaid.filter((one) => !one.project_id).map((one) => one.customer_id))];
-  return [...projects.filter((one) => one.customerId).map((one) => payer(one.customerId, one.name, one.id)), ...withoutProject.map((id) => payer(id, text.noProject))];
+  const withProject = projects.filter((one) => one.customerId);
+  const busy = new Set(withProject.map((one) => one.customerId));
+  const withoutProject = [...new Set([...unpaid.filter((one) => !one.project_id).map((one) => one.customer_id), ...customers.map((one) => one.id).filter((id) => !busy.has(id))])];
+  return [...withProject.map((one) => payer(one.customerId, one.name, one.id)), ...withoutProject.map((id) => payer(id, text.noProject))];
 }
 
 // The id is the payer's
@@ -69,27 +76,54 @@ export async function getToPay(): Promise<Due[]> {
     .sort(byDay);
 }
 
+// number is the receipt's own number. Empty, the API gives the next one.
+export type PaymentForm = { payerId: string; amount: number | null; paidBy: PaidBy | 'other'; date: string; reference: string; note: string; number: string };
+
+const toBody = (form: PaymentForm, payer: Payer | undefined) => ({
+  customerId: payer?.customerId,
+  projectId: payer?.projectId ?? null,
+  amount: form.amount ?? 0,
+  paymentMethod: form.paidBy,
+  receivedDate: form.date,
+  referenceNumber: form.reference.trim() || null,
+  notes: form.note.trim() || null,
+  receiptNumber: form.number.trim(),
+});
+
 // POST /api/receipts. Gives the id of the receipt. The API uses it for the oldest invoice, and keeps the rest as an advance.
-export async function savePayment({ payer, amount, paidBy, date }: { payer: Payer; amount: number; paidBy: PaidBy; date: string }) {
-  const { receipt } = await saveMoney<{ receipt: { id: string } }>('/receipts', { receipt: { customerId: payer.customerId, projectId: payer.projectId, amount, paymentMethod: paidBy, receivedDate: date } });
+export async function savePayment(form: PaymentForm, payer: Payer) {
+  const { receipt } = await saveMoney<{ receipt: { id: string } }>('/receipts', { receipt: toBody(form, payer) });
   return receipt.id;
 }
 
-export type Receipt = { customer: string; phone: string; project: string; amount: number; paidBy: PaidBy | 'other'; date: string; left: number; extra: number };
+// PUT /api/receipts/{id}, with what was changed. The API says no when the payment has paid an invoice.
+export const changePayment = (id: string, before: PaymentForm, now: PaymentForm, payers: Payer[]) => {
+  const payerOf = (form: PaymentForm) => payers.find((one) => one.id === form.payerId);
+  return put<void>(`/receipts/${id}`, changes(toBody(before, payerOf(before)), toBody(now, payerOf(now))));
+};
+
+// DELETE /api/receipts/{id}. It stays in the history as cancelled, and its invoices have to be paid again.
+export const cancelPayment = (id: string, reason: string) => remove(`/receipts/${id}`, { reason });
+
+export type Receipt = { customer: string; phone: string; project: string; amount: number; paidBy: PaidBy | 'other'; date: string; left: number; extra: number; form: PaymentForm; cancelled: boolean; paidInvoice: boolean };
 
 // GET /api/receipts/{id}, with what is pending after it
 export async function getReceipt(id: string): Promise<Receipt> {
   const [{ receipt }, payers] = await Promise.all([get<{ receipt: ReceiptRow }>(`/receipts/${id}`), getPayers()]);
   const payer = payers.find((one) => one.id === payerId(receipt.projectId, receipt.customerId));
+  const date = receipt.receivedDate.slice(0, 10);
   return {
     customer: receipt.customer?.name ?? '',
     phone: phoneOf(receipt.customer?.mobile),
     project: receipt.project?.name ?? '',
     amount: receipt.amount,
     paidBy: receipt.paymentMethod,
-    date: receipt.receivedDate.slice(0, 10),
+    date,
     left: payer?.amount ?? 0,
     extra: payer ? Math.min(payer.advance, receipt.amount) : 0,
+    form: { payerId: payer?.id ?? '', amount: receipt.amount, paidBy: receipt.paymentMethod, date, reference: receipt.referenceNumber ?? '', note: receipt.notes ?? '', number: receipt.receiptNumber },
+    cancelled: !!receipt.voidedAt,
+    paidInvoice: receipt.allocatedAmount > 0,
   };
 }
 

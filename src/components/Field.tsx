@@ -1,5 +1,6 @@
 import { type ComponentRef, type Ref, type RefObject, useState } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { inGroup, useInGroup } from '@/components/Group';
 import { IconButton } from '@/components/IconButton';
 import { maxGrow, Text } from '@/components/Text';
 import { text } from '@/en';
@@ -14,11 +15,12 @@ type Props = TextInputProps & { label: string; error?: string; hint?: string; pa
 export function Field({ label, error, hint, password = false, next, ...props }: Props) {
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(password);
+  const joined = useInGroup();
   const borderColor = error ? colors.red : focused ? colors.primary : colors.fieldBorder;
   return (
-    <View style={{ gap: space.s }}>
-      <Text size="strong">{label}</Text>
-      <View style={[styles.box, { borderColor }]}>
+    <View style={!joined && { gap: space.s }}>
+      {!joined && <Text size="strong">{label}</Text>}
+      <View style={joined ? [styles.joined, focused && inGroup.focused] : [styles.box, { borderColor }]}>
         <TextInput
           accessibilityLabel={label}
           maxFontSizeMultiplier={maxGrow}
@@ -28,8 +30,13 @@ export function Field({ label, error, hint, password = false, next, ...props }: 
           secureTextEntry={hidden}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          style={[styles.input, props.multiline && styles.tall]}
+          style={[styles.input, joined ? [inGroup.input, props.multiline && styles.lines] : props.multiline && styles.tall]}
         />
+        {joined && (
+          <Text size="small" color={error ? colors.red : colors.muted} maxFontSizeMultiplier={1.15} numberOfLines={1} style={inGroup.name}>
+            {label}
+          </Text>
+        )}
         {password && (
           <IconButton
             icon={hidden ? EyeIcon : EyeSlashIcon}
@@ -40,7 +47,7 @@ export function Field({ label, error, hint, password = false, next, ...props }: 
         )}
       </View>
       {(error ?? hint) && (
-        <Text size="small" color={error ? colors.red : colors.muted} accessibilityLiveRegion="polite">
+        <Text size="small" color={error ? colors.red : colors.muted} accessibilityLiveRegion="polite" style={joined && inGroup.error}>
           {error ?? hint}
         </Text>
       )}
@@ -51,5 +58,7 @@ export function Field({ label, error, hint, password = false, next, ...props }: 
 const styles = StyleSheet.create({
   box: { minHeight: 56, flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: radius.m, backgroundColor: colors.card },
   input: { flex: 1, minWidth: 0, alignSelf: 'stretch', paddingHorizontal: 16, fontFamily: fonts.regular, fontSize: 16, color: colors.text },
+  joined: { flexDirection: 'row', alignItems: 'center' },
+  lines: { minHeight: 110, lineHeight: 24, textAlignVertical: 'top' },
   tall: { minHeight: 280, paddingVertical: space.m, lineHeight: 24, textAlignVertical: 'top' },
 });

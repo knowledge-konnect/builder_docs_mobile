@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { lastChange, me } from '@/api/client';
+import { forgetRecent, lastChange, me } from '@/api/client';
 import { text } from '@/en';
 import { getSaved, save } from '@/saved';
 import { showToast } from '@/toast';
@@ -8,14 +8,20 @@ import { showToast } from '@/toast';
 type Loaded<T> = { data: T; at: string };
 
 const newEnough = 30_000;
+const partly = new Date(0).toISOString();
 
 // Loads data each time the screen opens, so totals are fresh after a payment. Going back to a screen
 // loaded less than 30 seconds ago, with nothing saved since, asks the server nothing.
 // Pass a function from src/api, or one kept with useCallback.
 // With a name, the last answer shows at once the next time, and a thin line shows while the new one loads.
+// first gives a part of the data that another screen has already, to show until the answer comes.
 // It is kept on the phone, or with keep: false until the app closes. A form has no name: it needs today's amounts.
-export function useLoad<T>(get: () => Promise<T>, name?: string, keep = true) {
-  const [loaded, setLoaded] = useState(() => (name ? getSaved<Loaded<T>>(name) : undefined));
+export function useLoad<T>(get: () => Promise<T>, name?: string, keep = true, first?: () => T | undefined) {
+  const [loaded, setLoaded] = useState(() => {
+    const saved = name ? getSaved<Loaded<T>>(name) : undefined;
+    const part = saved ? undefined : first?.();
+    return saved ?? (part && { data: part, at: partly });
+  });
   const [fresh, setFresh] = useState(false);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -41,7 +47,7 @@ export function useLoad<T>(get: () => Promise<T>, name?: string, keep = true) {
         () => {
           if (mine !== last.current) return;
           // Something is on the screen already, so keep it
-          if (shown.current) showToast(text.notRefreshed);
+          if (shown.current && shown.current.at !== partly) showToast(text.notRefreshed);
           else setFailed(true);
         },
       )
@@ -60,7 +66,8 @@ export function useLoad<T>(get: () => Promise<T>, name?: string, keep = true) {
 
   const onRefresh = () => {
     setRefreshing(true);
+    forgetRecent();
     load().finally(() => setRefreshing(false));
   };
-  return { data: loaded?.data, oldFrom: fresh ? undefined : loaded?.at, failed, load, pull: { refreshing, onRefresh, updating: updating && !!loaded && !refreshing } };
+  return { data: loaded?.data, partial: loaded?.at === partly, oldFrom: fresh ? undefined : loaded?.at, failed, load, pull: { refreshing, onRefresh, updating: updating && !!loaded && !refreshing } };
 }

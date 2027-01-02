@@ -1,6 +1,6 @@
 import { get, put, renameCompany } from '@/api/client';
 
-type Settings = { upi_id: string | null; bank_name: string | null; account_name: string | null; account_number: string | null; ifsc: string | null; default_terms: string | null; default_validity_days: number | null; city: string | null; state: string | null; show_bank_on_pdf: boolean | null };
+type Settings = { upi_id: string | null; bank_name: string | null; account_name: string | null; account_number: string | null; ifsc: string | null; default_terms: string | null; default_validity_days: number | null; city: string | null; state: string | null; show_bank_on_pdf: boolean | null; enabled_business_models: string[] | null };
 type Row = { id: string; name: string; address: string | null; phone: string | null; email: string | null; gst_number: string | null; pan_number: string | null; logo_url: string | null; company_settings: Settings | Settings[] | null };
 export type Company = Omit<Row, 'company_settings'> & Partial<Settings>;
 

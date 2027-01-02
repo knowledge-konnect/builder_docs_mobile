@@ -68,7 +68,7 @@ function AddStaff({ saved }: { saved: () => void }) {
   }
   return (
     <View style={{ gap: space.l, paddingVertical: space.m }}>
-      <Field label={words.name} value={name} onChangeText={setName} error={tried && !name.trim() ? text.newPerson.needName : undefined} autoCapitalize="words" />
+      <Field label={words.name} value={name} onChangeText={setName} error={tried && !name.trim() ? text.personForm.needName : undefined} autoCapitalize="words" />
       <Field label={text.login.email} value={email} onChangeText={setEmail} error={tried && !email.trim() ? text.login.needEmail : undefined} keyboardType="email-address" autoCapitalize="none" />
       <Field label={words.first} value={password} onChangeText={setFirst} hint={words.firstNote} error={tried && password.length < 8 ? words.firstNote : undefined} autoCapitalize="none" autoCorrect={false} autoComplete="off" />
       <SaveFooter saving={saving} title={words.save} onPress={save} />

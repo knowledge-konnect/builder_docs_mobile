@@ -1,48 +1,107 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { addPerson, type PersonType } from '@/api/people';
+import { useCallback, useRef, useState } from 'react';
+import { addPerson, emptyPerson, getPerson, type PersonForm, type PersonType, savePerson } from '@/api/people';
+import { Choices } from '@/components/Choices';
 import { Field, type FieldRef } from '@/components/Field';
+import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
+import { Loading } from '@/components/Loading';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
+import { Section } from '@/components/Section';
+import { Select } from '@/components/Select';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
+import { states } from '@/states';
 import { showToast } from '@/toast';
+import { useLoad } from '@/useLoad';
 import { useSave } from '@/useSave';
 
-const words = text.newPerson;
+const words = text.personForm;
+type Params = { type?: PersonType; then?: 'quotation'; edit?: string };
+type Name = Exclude<keyof PersonForm, 'business'>;
 
-// A new customer or supplier. then opens the new project or quotation for this customer.
+// A new customer, supplier or investor, or with edit the one with that id. then opens the new quotation for this customer.
 export default function NewPerson() {
-  const { type = 'customer', then } = useLocalSearchParams<{ type?: PersonType; then?: 'project' | 'quotation' }>();
-  const phoneField = useRef<FieldRef>(null);
-  const placeField = useRef<FieldRef>(null);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [place, setPlace] = useState('');
-  const [tried, setTried] = useState(false);
-  const saving = useSave();
-  const phoneOk = /^[6-9]\d{9}$/.test(phone);
+  const { type = 'customer', then, edit } = useLocalSearchParams<Params>();
+  return edit ? <Edit id={edit} type={type} /> : <Form first={emptyPerson} type={type} then={then} />;
+}
 
-  function save() {
+function Edit({ id, type }: { id: string; type: PersonType }) {
+  const { data, failed, load } = useLoad(useCallback(() => getPerson(id), [id]));
+  if (!data || failed) return <Loading failed={failed} retry={load} title={words.edit} />;
+  return <Form first={data} id={id} type={type} />;
+}
+
+// The same rules as the website
+const rules: { [name in Name]?: [(value: string) => boolean, string] } = {
+  name: [(value) => value !== '', words.needName],
+  phone: [(value) => !value || /^[6-9]\d{9}$/.test(value), words.wrongPhone],
+  email: [(value) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), words.wrongEmail],
+  gst: [(value) => !value || /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[\dA-Z]$/.test(value), words.wrongGst],
+  pin: [(value) => !value || /^\d{6}$/.test(value), words.wrongPin],
+};
+
+function Form({ first, id, type = 'customer', then }: { first: PersonForm; id?: string; type?: PersonType; then?: Params['then'] }) {
+  const [before] = useState(first);
+  const [now, setNow] = useState(first);
+  const [tried, setTried] = useState(false);
+  const phoneField = useRef<FieldRef>(null);
+  const cityField = useRef<FieldRef>(null);
+  const saving = useSave();
+  // What was saved on the website and not changed here is not checked again
+  const wrong = (name: Name) => {
+    if (id && now[name] === before[name]) return;
+    if (name === 'phone' && type === 'customer' && !now.phone) return words.wrongPhone; // a project and a bill need it
+    return rules[name] && !rules[name][0](now[name].trim()) ? rules[name][1] : undefined;
+  };
+  const shownWrong = (...names: Name[]) => tried && names.some((name) => !!wrong(name));
+
+  const set = (change: Partial<PersonForm>) => setNow((old) => ({ ...old, ...change }));
+  const field = (name: Name, clean = (typed: string) => typed) => ({ label: words[name], value: now[name], onChangeText: (typed: string) => set({ [name]: clean(typed) }), error: tried ? wrong(name) : undefined });
+  const shows = (...values: string[]) => values.filter(Boolean).join(', ');
+
+  const save = () => {
     setTried(true);
-    if (!name.trim() || !phoneOk) return;
+    if ((Object.keys(rules) as Name[]).some(wrong)) return;
     saving.run(
-      () => addPerson(type, { name: name.trim(), phone, place: place.trim() }),
-      (id) => {
+      async () => (id ? (await savePerson(id, before, now), id) : addPerson(type, now)),
+      (saved) => {
         showToast(text.saved);
-        if (then) router.replace(then === 'project' ? `/new-project?customer=${id}` : `/new-quotation?customer=${id}`);
+        if (then) router.replace(`/new-quotation?customer=${saved}`);
         else router.back();
       },
     );
-  }
+  };
 
   return (
-    <Screen header={<TopBar title={words[type]} />} footer={<SaveFooter saving={saving} title={words.save} onPress={save} />}>
-      <LeaveGuard when={(name !== '' || phone !== '') && !saving.busy} />
-      <Field label={words.name} next={phoneField} value={name} onChangeText={setName} error={tried && !name.trim() ? words.needName : undefined} autoCapitalize="words" />
-      <Field ref={phoneField} label={words.phone} next={placeField} value={phone} onChangeText={(typed) => setPhone(typed.replace(/\D/g, '').slice(-10))} error={tried && !phoneOk ? words.needPhone : undefined} keyboardType="phone-pad" />
-      <Field ref={placeField} label={words.place} value={place} onChangeText={setPlace} autoCapitalize="words" onSubmitEditing={save} />
+    <Screen header={<TopBar title={id ? words.edit : words[type]} note={id ? before.name : undefined} />} footer={<SaveFooter saving={saving} title={words.save} onPress={save} />}>
+      <LeaveGuard when={JSON.stringify(now) !== JSON.stringify(before) && !saving.busy} />
+      <Group>
+        <Field {...field('name')} next={phoneField} autoCapitalize="words" />
+        <Field {...field('phone', (typed) => typed.replace(/\D/g, '').slice(-10))} ref={phoneField} next={cityField} keyboardType="phone-pad" />
+        <Field {...field('city')} ref={cityField} autoCapitalize="words" onSubmitEditing={save} />
+      </Group>
+      <Section title={text.moreDetails}>
+        <Group>
+          <Fold title={words.addressTitle} shows={shows(now.address, now.pin, now.state)} wrong={shownWrong('pin')}>
+            <Field {...field('address')} autoCapitalize="words" />
+            <Field {...field('pin', (typed) => typed.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" />
+            <Select label={words.state} placeholder={words.chooseState} options={[...states, ...(now.state && !states.includes(now.state) ? [now.state] : [])].map((name) => ({ value: name, title: name }))} value={now.state} onChange={(state) => set({ state })} />
+          </Fold>
+          <Fold title={words.emailTitle} shows={shows(now.email, now.gst)} wrong={shownWrong('email', 'gst')}>
+            <Field {...field('email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+            <Field {...field('gst', (typed) => typed.replace(/\s/g, '').toUpperCase())} autoCapitalize="characters" autoCorrect={false} maxLength={15} />
+          </Fold>
+          <Fold title={words.business} shows={shows(words.isBusiness[now.business ? 'business' : 'person'], now.contactName)}>
+            <Choices options={(['person', 'business'] as const).map((value) => ({ value, title: words.isBusiness[value] }))} value={now.business ? 'business' : 'person'} onChange={(value) => set({ business: value === 'business' })} />
+            {now.business && <Field {...field('contactName')} autoCapitalize="words" />}
+          </Fold>
+          <Fold title={words.notes} shows={now.notes}>
+            <Field {...field('notes')} multiline />
+          </Fold>
+        </Group>
+      </Section>
     </Screen>
   );
 }

@@ -1,26 +1,85 @@
-import { get, saveMoney } from '@/api/client';
-import { text } from '@/en';
+import { get, put, remove, saveMoney } from '@/api/client';
+import { changes } from '@/changes';
 
-// The codes of GET /api/masters/expenseCategories
-export const expenseTypes = ['labour', 'materials', 'transport', 'equipment', 'misc'] as const;
-export type ExpenseType = (typeof expenseTypes)[number];
+export type ExpenseType = { id?: string; name: string };
 
-export type NewExpense = { projectId: string; type: ExpenseType; amount: number; date: string; note: string; bill?: { supplierId: string; dueOn: string } };
+// The website's own list, for a company whose database has none
+const usual = ['Materials', 'Labour', 'Equipment', 'Transport', 'Miscellaneous'].map((name): ExpenseType => ({ name }));
 
-// POST /api/project-expenses. Without a bill it is paid already. A bill is paid to the supplier later.
-export async function saveExpense({ projectId, type, amount, date, note, bill }: NewExpense) {
-  const { items } = await get<{ items: { id: string; code: string; name: string }[] }>('/masters/expenseCategories');
-  const category = items.find((one) => one.code === type);
-  const typeName = text.expense.types[type];
-  await saveMoney('/project-expenses', {
-    expense: {
-      projectId,
-      categoryId: category?.id,
-      category: category?.name ?? typeName,
-      description: note || typeName,
-      billAmount: amount,
-      billDate: date,
-      ...(bill ? { expenseType: 'supplier_bill', supplierPartyId: bill.supplierId, dueDate: bill.dueOn } : { expenseType: 'direct', status: 'paid' }),
+// GET /api/masters/expenseCategories: the website's categories. applies_to says if one is only for the office.
+export async function getExpenseTypes() {
+  const { items } = await get<{ items: { id: string; name: string; applies_to?: string }[] }>('/masters/expenseCategories');
+  const types = items.filter((one) => one.applies_to !== 'company').map(({ id, name }): ExpenseType => ({ id, name }));
+  return types.length ? types : usual;
+}
+
+// A bill is paid to a supplier later. Any other expense is paid, or not paid yet.
+export type ExpenseForm = { projectId: string; type: string; amount: number | null; date: string; bill: boolean; paid: boolean; supplierId: string; dueOn: string; paidTo: string; number: string; note: string };
+
+const toBody = (form: ExpenseForm, types: ExpenseType[]) => ({
+  projectId: form.projectId,
+  categoryId: types.find((one) => one.name === form.type)?.id ?? null,
+  category: form.type,
+  description: form.note.trim() || form.type,
+  billAmount: form.amount ?? 0,
+  billDate: form.date,
+  supplierBillNumber: form.number.trim() || null,
+  ...(form.bill ? { expenseType: 'supplier_bill', supplierPartyId: form.supplierId || null, dueDate: form.dueOn || null } : { expenseType: 'direct', status: form.paid ? 'paid' : 'unpaid', supplierName: form.paidTo.trim() || null }),
+});
+
+// POST /api/project-expenses
+export const saveExpense = (form: ExpenseForm, types: ExpenseType[]) => saveMoney<void>('/project-expenses', { expense: toBody(form, types) });
+
+// PUT /api/project-expenses/{id}, with what was changed. The API refuses an amount that is less than what is paid already.
+export const changeExpense = (id: string, before: ExpenseForm, now: ExpenseForm, types: ExpenseType[]) => put<void>(`/project-expenses/${id}`, { expense: changes(toBody(before, types), toBody(now, types)) });
+
+export const markPaid = (id: string) => put<void>(`/project-expenses/${id}`, { expense: { status: 'paid' } });
+
+// DELETE /api/project-expenses/{id}. It stays in the history as cancelled. The API says no when a bill has payments.
+export const cancelExpense = (id: string, reason: string) => remove(`/project-expenses/${id}`, { reason });
+
+type Row = {
+  id: string;
+  project_id: string;
+  expense_type: string;
+  category: string | null;
+  description: string | null;
+  party_id: string | null;
+  supplier_name: string | null;
+  supplier_bill_number: string | null;
+  bill_date: string | null;
+  due_date: string | null;
+  created_at: string;
+  bill_amount: number;
+  outstanding_amount: number;
+  status: string;
+  project: { name: string } | null;
+};
+export type Expense = { form: ExpenseForm; project: string; supplier: string; left: number; cancelled: boolean };
+
+// GET /api/project-expenses?projectId={project}
+export async function getExpense(id: string, projectId: string): Promise<Expense> {
+  const { expenses } = await get<{ expenses: Row[] }>(`/project-expenses?projectId=${projectId}`);
+  const row = expenses.find((one) => one.id === id);
+  if (!row) throw new Error('No such expense');
+  const bill = row.expense_type === 'supplier_bill';
+  return {
+    form: {
+      projectId: row.project_id,
+      type: row.category ?? '',
+      amount: Number(row.bill_amount),
+      date: (row.bill_date ?? row.created_at).slice(0, 10),
+      bill,
+      paid: row.status === 'paid',
+      supplierId: row.party_id ?? '',
+      dueOn: row.due_date?.slice(0, 10) ?? '',
+      paidTo: bill ? '' : (row.supplier_name ?? ''),
+      number: row.supplier_bill_number ?? '',
+      note: row.description === row.category ? '' : (row.description ?? ''),
     },
-  });
+    project: row.project?.name ?? '',
+    supplier: row.supplier_name ?? '',
+    left: Number(row.outstanding_amount ?? 0),
+    cancelled: row.status === 'void',
+  };
 }

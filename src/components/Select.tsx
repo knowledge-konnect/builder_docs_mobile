@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
+import { inGroup, useInGroup } from '@/components/Group';
 import { Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
 import { CaretDownIcon, CheckIcon, PlusIcon } from '@/icons';
@@ -11,10 +12,11 @@ type Props = { label: string; placeholder?: string; options: { value: string; ti
 // Pick one from a longer list, which opens from the bottom. add is for a name that is not in it yet.
 export function Select({ label, placeholder = '', options, value, onChange, add }: Props) {
   const [open, setOpen] = useState(false);
+  const joined = useInGroup();
   const chosen = options.find((one) => one.value === value);
   return (
-    <View style={{ gap: space.s }}>
-      <Text size="strong">{label}</Text>
+    <View style={!joined && { gap: space.s }}>
+      {!joined && <Text size="strong">{label}</Text>}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${chosen?.title ?? placeholder}`}
@@ -22,11 +24,18 @@ export function Select({ label, placeholder = '', options, value, onChange, add 
           Keyboard.dismiss();
           setOpen(true);
         }}
-        style={styles.field}
+        style={({ pressed }) => [joined ? inGroup.row : styles.field, joined && pressed && inGroup.focused]}
       >
-        <Text color={chosen ? colors.text : colors.placeholder} numberOfLines={1} style={{ flex: 1 }}>
-          {chosen?.title ?? placeholder}
-        </Text>
+        <View style={{ flex: 1 }}>
+          {joined && (
+            <Text size="small" color={colors.muted} numberOfLines={1}>
+              {label}
+            </Text>
+          )}
+          <Text color={chosen ? colors.text : colors.placeholder} numberOfLines={1}>
+            {chosen?.title ?? placeholder}
+          </Text>
+        </View>
         <CaretDownIcon size={20} color={colors.muted} />
       </Pressable>
       <Sheet title={label} open={open} close={() => setOpen(false)}>

@@ -1,63 +1,195 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { getCustomers } from '@/api/people';
-import { addProject, getAccepted, getTypes } from '@/api/projects';
+import { StyleSheet, View } from 'react-native';
+import { getProjectForm, type ProjectForm, type ProjectFormData, saveProject } from '@/api/projects';
 import { AmountInput } from '@/components/AmountInput';
-import { Button } from '@/components/Button';
-import { Facts } from '@/components/Facts';
+import { Choices } from '@/components/Choices';
+import { DayField } from '@/components/DayField';
 import { Field } from '@/components/Field';
+import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
+import { Section } from '@/components/Section';
 import { Select } from '@/components/Select';
+import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
-import { rupees } from '@/format';
+import { rupees, shortDay } from '@/format';
+import { colors, space } from '@/theme';
+import { showToast } from '@/toast';
+import { useAdded } from '@/useAdded';
 import { useLoad } from '@/useLoad';
 import { useSave } from '@/useSave';
 
-const words = text.newProject;
+const words = text.projectForm;
+type Start = { quotation?: string; customer?: string };
 
-// quotation is an accepted quotation: the customer and the amount come from it. customer is a contact's id.
+// A new project, or with edit the project with that id. quotation is an accepted quotation, customer is a contact's id.
 export default function NewProject() {
-  const { quotation: quotationId, customer } = useLocalSearchParams<{ quotation?: string; customer?: string }>();
-  const { data, failed, load } = useLoad(useCallback(() => Promise.all([getCustomers(), getTypes(), quotationId ? getAccepted(quotationId) : undefined]), [quotationId]));
-  const [typedName, setName] = useState<string>();
-  const [typedPlace, setPlace] = useState<string>();
-  const [contactId, setContactId] = useState(customer);
-  const [chosenType, setType] = useState<string>();
-  const [amount, setAmount] = useState<number | null>(null);
-  const saving = useSave();
-  if (!data || failed) return <Loading failed={failed} retry={load} />;
+  const { edit, quotation, customer } = useLocalSearchParams<Start & { edit?: string }>();
+  const { data, failed, load } = useLoad(useCallback(() => getProjectForm(edit), [edit]));
+  if (!data || failed) return <Loading failed={failed} retry={load} title={edit ? words.edit : words.title} />;
+  return <Form data={data} start={{ quotation, customer }} />;
+}
 
-  const [customers, types, accepted] = data;
-  const name = typedName ?? accepted?.name ?? '';
-  const place = typedPlace ?? accepted?.place ?? '';
-  const type = types.find((one) => one.id === (chosenType ?? accepted?.typeId)) ?? types.find((one) => !chosenType && one.name === accepted?.type);
-  const missing = !name.trim() ? words.needName : !accepted && !contactId ? words.needCustomer : !type ? words.needType : false;
+const digits = (typed: string) => typed.replace(/\D/g, '').slice(0, 5);
+
+// The same as on the website
+function profitOf({ model, arrangement, amount, budget, sales, land }: ProjectForm) {
+  if (budget === null) return null;
+  if (model !== 'property_development') return amount === null ? null : amount - budget;
+  if (sales === null || (arrangement === 'self' && land === null)) return null;
+  return sales - budget - (arrangement === 'self' ? (land ?? 0) : 0);
+}
+
+function Form({ data, start }: { data: ProjectFormData; start: Start }) {
+  // What was there when the form opened. The lists can load again, after a name is added.
+  const [opened] = useState(data);
+  const { types, models, customers, people, accepted } = data;
+  const isNew = !opened.saved;
+  const fill = (form: ProjectForm, id: string): ProjectForm => {
+    const one = accepted.find((quotation) => quotation.id === id);
+    if (!one) return { ...form, quotationId: '' };
+    if (!isNew) return { ...form, quotationId: id, customerId: one.customerId || form.customerId };
+    return { ...form, quotationId: id, customerId: one.customerId || form.customerId, name: one.name || form.name, place: one.place || form.place, typeId: one.typeId || form.typeId, amount: one.amount || form.amount };
+  };
+  const [first] = useState(() => fill({ ...opened.form, customerId: start.customer ?? opened.form.customerId }, start.quotation ?? opened.form.quotationId));
+  const [typed, setForm] = useState(first);
+  const newCustomer = useAdded(customers.map((one) => one.id));
+  const newLandowner = useAdded(people.map((one) => one.id));
+  const saving = useSave();
+
+  const form: ProjectForm = { ...typed, customerId: newCustomer.added ?? typed.customerId, landownerId: newLandowner.added ?? typed.landownerId };
+  const set = (change: Partial<ProjectForm>) => setForm({ ...form, ...change });
+  const field = (name: 'name' | 'place' | 'notes' | 'jdaNumber' | 'jdaLink') => ({ label: words[name], value: form[name], onChangeText: (value: string) => set({ [name]: value }) });
+  const addName = (type: 'customer' | 'supplier', watch: () => void) => {
+    setForm(form);
+    watch();
+    router.push(`/new-person?type=${type}`);
+  };
+
+  const develops = form.model === 'property_development';
+  const joint = develops && form.arrangement === 'joint_development';
+  const supplies = form.model === 'material_supply';
+  const profit = profitOf(form);
+  const landownerFlats = Number(form.flats) - Number(form.builderFlats);
+  const wrongDates = !!form.start && !!form.end && form.end < form.start;
+  const wrongFlats = joint && form.flats !== '' && form.builderFlats !== '' && landownerFlats < 0;
+  const wrongLink = joint && form.jdaLink.trim() !== '' && form.jdaLink !== opened.form.jdaLink && !/^https?:\/\/\S+\.\S+/i.test(form.jdaLink.trim());
+  const needFlats = joint && (!Number(form.flats) || form.builderFlats === '' || !form.landownerId);
+  const missing = !form.name.trim()
+    ? words.needName
+    : !form.typeId
+      ? words.needCategory
+      : !form.model
+        ? words.needModel
+        : wrongDates
+          ? words.wrongDates
+          : wrongFlats
+            ? words.wrongFlats
+            : needFlats
+              ? words.needFlats
+              : wrongLink && words.wrongLink;
 
   const save = () =>
-    type &&
     saving.run(
-      () => addProject({ name: name.trim(), place: place.trim(), typeId: type.id, type: type.name, amount: accepted ? accepted.amount : amount, contactId: accepted ? undefined : contactId, quotationId: accepted?.id }),
-      (id) => router.replace(`/project/${id}`),
+      () => saveProject(form, opened),
+      (id) => {
+        showToast(text.saved);
+        if (isNew) router.replace(`/project/${id}`);
+        else router.back();
+      },
     );
+  const day = (value: string) => value && `${shortDay(value)} ${value.slice(0, 4)}`;
+  // A quotation of another customer does not fit any more
+  const fits = accepted.filter((one) => !form.customerId || one.customerId === form.customerId);
+  const quotation = accepted.find((one) => one.id === form.quotationId);
+  const linked = !isNew && opened.form.quotationId !== '';
 
   return (
-    <Screen header={<TopBar title={words.title} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onPress={save} />}>
-      <LeaveGuard when={(!!typedName || amount !== null) && !saving.busy} />
-      {accepted && <Facts facts={[[words.customer, accepted.customer], [text.projectPage.contract, rupees(accepted.amount)]]} />}
-      <Field label={words.name} value={name} onChangeText={setName} placeholder={words.example} autoCapitalize="words" />
-      {!accepted &&
-        (customers.length ? (
-          <Select label={words.customer} placeholder={words.needCustomer} options={customers.map((one) => ({ value: one.id, title: one.name, note: one.phone }))} value={contactId} onChange={setContactId} />
-        ) : (
-          <Button title={words.addCustomer} kind="outline" onPress={() => router.replace('/new-person?type=customer&then=project')} />
-        ))}
-      <Select label={words.type} placeholder={words.needType} options={types.map((one) => ({ value: one.id, title: one.name }))} value={type?.id} onChange={setType} />
-      {!accepted && <AmountInput label={words.amount} value={amount} onChange={setAmount} />}
-      <Field label={words.place} value={place} onChangeText={setPlace} autoCapitalize="words" />
+    <Screen header={<TopBar title={isNew ? words.title : words.edit} note={isNew ? undefined : opened.form.name} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onPress={save} />}>
+      <LeaveGuard when={JSON.stringify(form) !== JSON.stringify(first) && !saving.busy} />
+      <Group>
+        <Field {...field('name')} placeholder={words.example} autoCapitalize="words" />
+        <Select
+          label={words.customer}
+          placeholder={words.noCustomer}
+          add={{ title: words.addCustomer, onPress: () => addName('customer', newCustomer.watch) }}
+          options={[{ value: '', title: words.noCustomer }, ...customers.map((one) => ({ value: one.id, title: one.name, note: one.phone }))]}
+          value={form.customerId}
+          onChange={(customerId) => {
+            newCustomer.stop();
+            set({ customerId, quotationId: linked || quotation?.customerId === customerId ? form.quotationId : '' });
+          }}
+        />
+        <Select label={words.category} placeholder={words.needCategory} options={types.map((one) => ({ value: one.id, title: one.name }))} value={form.typeId} onChange={(typeId) => set({ typeId })} />
+        {(models.length > 1 || !form.model) && <Select label={words.model} placeholder={words.needModel} options={models.map((value) => ({ value, title: words.models[value] }))} value={form.model} onChange={(model) => set({ model: model as ProjectForm['model'] })} />}
+        {develops && <Choices label={words.arrangement} options={(['self', 'joint_development'] as const).map((value) => ({ value, title: words.arrangements[value] }))} value={form.arrangement} onChange={(arrangement) => set({ arrangement })} />}
+        {!develops && <AmountInput label={supplies ? words.orderValue : words.amount} value={form.amount} onChange={(amount) => set({ amount })} />}
+      </Group>
+
+      <Section title={text.moreDetails}>
+        <Group>
+          {joint && (
+            <Fold title={words.flats} shows={form.flats && form.builderFlats ? words.split(form.builderFlats, landownerFlats) : undefined} wrong={needFlats || wrongFlats || wrongLink}>
+              <Field label={words.allFlats} value={form.flats} onChangeText={(value) => set({ flats: digits(value) })} keyboardType="number-pad" />
+              <Field label={words.builderFlats} value={form.builderFlats} onChangeText={(value) => set({ builderFlats: digits(value) })} keyboardType="number-pad" error={wrongFlats ? words.wrongFlats : undefined} hint={form.flats && form.builderFlats && !wrongFlats ? `${words.landownerFlats}: ${landownerFlats}` : undefined} />
+              <Select
+                label={words.landowner}
+                placeholder={text.expense.choose}
+                add={{ title: text.people.add, onPress: () => addName('supplier', newLandowner.watch) }}
+                options={people.map((one) => ({ value: one.id, title: one.name, note: one.phone }))}
+                value={form.landownerId}
+                onChange={(landownerId) => {
+                  newLandowner.stop();
+                  set({ landownerId });
+                }}
+              />
+              <Field {...field('jdaNumber')} />
+              <Field {...field('jdaLink')} placeholder="https://" autoCapitalize="none" autoCorrect={false} keyboardType="url" error={wrongLink ? words.wrongLink : undefined} />
+              <DayField label={words.jdaDate} value={form.jdaDate} onChange={(jdaDate) => set({ jdaDate })} optional />
+            </Fold>
+          )}
+          <Fold title={words.dates} shows={form.start || form.end ? words.dateRange(day(form.start), day(form.end)) : undefined} wrong={wrongDates}>
+            <DayField label={words.start} value={form.start} onChange={(value) => set({ start: value })} optional />
+            <DayField label={words.end} value={form.end} onChange={(end) => set({ end })} error={wrongDates ? words.wrongDates : undefined} optional />
+          </Fold>
+          <Fold title={words.placeAndNotes} shows={form.place || form.notes}>
+            <Field {...field('place')} autoCapitalize="words" />
+            <Field {...field('notes')} multiline />
+          </Fold>
+          <Fold title={words.money} shows={profit !== null ? words.shortProfit(rupees(profit)) : form.budget !== null ? rupees(form.budget) : undefined}>
+            <AmountInput label={supplies ? words.orderCost : words.budget} value={form.budget} onChange={(budget) => set({ budget })} />
+            {(develops || supplies) && <AmountInput label={joint ? words.jointSales : supplies ? words.orderSales : words.sales} value={form.sales} onChange={(sales) => set({ sales })} />}
+            {develops && !joint && <AmountInput label={words.land} value={form.land} onChange={(land) => set({ land })} />}
+            {!supplies && (
+              <Text color={profit === null ? colors.muted : profit < 0 ? colors.red : colors.green} style={styles.words}>
+                {profit === null ? `${words.profit}: ${words.profitNote}` : `${words.profit}: ${rupees(profit)}`}
+              </Text>
+            )}
+          </Fold>
+          <Fold title={words.quotation} shows={quotation?.number}>
+            {linked ? (
+              <View style={styles.words}>
+                <Text>{quotation?.number}</Text>
+                <Text size="small" color={colors.muted}>
+                  {words.linked}
+                </Text>
+              </View>
+            ) : fits.length === 0 ? (
+              <View style={styles.words}>
+                <Text color={colors.muted}>{words.noQuotations}</Text>
+              </View>
+            ) : (
+              <Select label={words.quotation} placeholder={words.noQuotation} options={[{ value: '', title: words.noQuotation }, ...fits.map((one) => ({ value: one.id, title: `${one.number}  ${rupees(one.amount)}`, note: one.name }))]} value={form.quotationId} onChange={(id) => setForm(fill(form, id))} />
+            )}
+          </Fold>
+        </Group>
+      </Section>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({ words: { gap: space.xs, paddingHorizontal: 16, paddingVertical: space.m } });

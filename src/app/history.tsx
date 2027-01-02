@@ -64,9 +64,8 @@ function Entries({ show, project, name }: { show: Show; project?: string; name?:
   );
 }
 
-function toRow({ id, name, project, amount, date, cancelled, paidBy, left, bill }: Entry, show: Show, withProject: boolean): Row {
-  const toPay = !cancelled && bill && left > 0;
-  const open = show === 'in' ? () => router.push(`/receipt/${id}`) : () => router.push(`/pay-supplier?bill=${id}`);
+function toRow({ id, projectId, name, project, amount, date, cancelled, paidBy, left }: Entry, show: Show, withProject: boolean): Row {
+  const open = show === 'in' ? () => router.push(`/receipt/${id}`) : () => router.push(`/expense/${id}?project=${projectId}`);
   return {
     key: id,
     icon: show === 'in' ? ArrowDownLeftIcon : ArrowUpRightIcon,
@@ -74,7 +73,7 @@ function toRow({ id, name, project, amount, date, cancelled, paidBy, left, bill 
     tone: show === 'in' ? 'green' : 'red',
     title: name,
     note: [withProject && project, [date && dayWithYear(date), paidBy && text.paidBy[paidBy]].filter(Boolean).join(', ')].filter(Boolean).join('\n'),
-    onPress: !cancelled && (show === 'in' || toPay) ? open : undefined,
+    onPress: open,
     right: (
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
         <Text size="strong" color={cancelled ? colors.muted : colors.text} style={cancelled && { textDecorationLine: 'line-through' }}>

@@ -1,11 +1,11 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import type { PaidBy } from '@/api/money';
-import { getOfficeTypes, saveOffice } from '@/api/office';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { changeOffice, getOfficeExpense, getOfficeTypes, type OfficeForm, type OfficeType, saveOffice } from '@/api/office';
 import { AmountInput } from '@/components/AmountInput';
 import { Choices } from '@/components/Choices';
-import { DayPicker } from '@/components/DayPicker';
+import { DayField, paidDays } from '@/components/DayField';
 import { Field } from '@/components/Field';
+import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
 import { PaidByChoices } from '@/components/PaidByChoices';
@@ -22,40 +22,58 @@ import { useLoad } from '@/useLoad';
 import { useSave } from '@/useSave';
 
 const words = text.office;
-const paidOptions = [
-  { value: 'yes', title: text.expense.yes },
-  { value: 'later', title: text.expense.later },
-] as const;
+const empty = (): OfficeForm => ({ type: '', amount: null, date: today(), paid: true, paidBy: 'upi', paidOn: '', paidTo: '', number: '', note: '', more: '' });
 
+// With edit, it changes the office expense with that id
 export default function NewOffice() {
-  const { data, failed, load } = useLoad(getOfficeTypes);
-  const [amount, setAmount] = useState<number | null>(null);
-  const [typeName, setType] = useState<string>();
-  const [paid, setPaid] = useState<'yes' | 'later'>('yes');
-  const [paidBy, setPaidBy] = useState<PaidBy>('upi');
-  const [note, setNote] = useState('');
-  const [date, setDate] = useState(today());
-  const saving = useSave();
-  if (!data || failed) return <Loading failed={failed} retry={load} title={words.add} />;
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const { data, failed, load } = useLoad(useCallback(() => Promise.all([getOfficeTypes(), edit ? getOfficeExpense(edit) : undefined]), [edit]));
+  if (!data || failed) return <Loading failed={failed} retry={load} title={edit ? words.edit : words.add} />;
+  const [types, expense] = data;
+  return <Form types={types.length ? types : [{ name: words.other }]} first={expense?.form ?? empty()} id={edit} />;
+}
 
-  const types: { id?: string; name: string }[] = data.length ? data : [{ name: words.other }];
-  const type = types.find((one) => one.name === typeName);
-  const missing = !amount ? text.needAmount : !type && words.needWhat;
-  const close = () => {
-    showToast(text.saved);
-    router.back();
-  };
-  const save = () => amount && type && saving.run(() => saveOffice({ type, amount, date, note: note.trim(), paidBy: paid === 'yes' ? paidBy : undefined }), close);
+function Form({ types, first, id }: { types: OfficeType[]; first: OfficeForm; id?: string }) {
+  const [before] = useState(first);
+  const [form, setForm] = useState(first);
+  const [reason, setReason] = useState('');
+  const set = (change: Partial<OfficeForm>) => setForm({ ...form, ...change });
+  const saving = useSave();
+  const changed = JSON.stringify(form) !== JSON.stringify(before);
+  const needsReason = !!id && before.paid;
+  const missing = !form.amount ? text.needAmount : !form.type ? words.needWhat : needsReason && changed && !reason.trim() && words.needReason;
+  const names = [...types.map((one) => one.name), ...(form.type && !types.some((one) => one.name === form.type) ? [form.type] : [])];
+  const save = () =>
+    saving.run(
+      async () => (id ? changed && changeOffice(id, before, form, types, reason.trim()) : saveOffice(form, types)),
+      () => {
+        showToast(text.saved);
+        router.back();
+      },
+    );
 
   return (
-    <Screen header={<TopBar title={words.add} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onPress={save} />}>
-      <LeaveGuard when={(amount !== null || note !== '') && !saving.busy} />
-      <AmountInput label={text.amount} value={amount} onChange={setAmount} />
-      <Select label={words.what} placeholder={words.choose} options={types.map(({ name }) => ({ value: name, title: name }))} value={typeName} onChange={setType} />
-      <Choices label={words.isPaid} options={paidOptions} value={paid} onChange={setPaid} />
-      {paid === 'yes' && <PaidByChoices label={words.how} value={paidBy} onChange={setPaidBy} />}
-      <DayPicker label={text.date} value={date} onChange={setDate} />
-      <Field label={text.noteOptional} value={note} onChangeText={setNote} maxLength={200} />
+    <Screen header={<TopBar title={id ? words.edit : words.add} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onPress={save} />}>
+      <LeaveGuard when={changed && !saving.busy} />
+      <AmountInput label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
+      <Group>
+        <Select label={words.what} placeholder={words.choose} options={names.map((name) => ({ value: name, title: name }))} value={form.type} onChange={(type) => set({ type })} />
+        <Choices label={words.isPaid} options={[{ value: 'yes', title: words.paid }, { value: 'no', title: words.unpaid }]} value={form.paid ? 'yes' : 'no'} onChange={(value) => set({ paid: value === 'yes' })} />
+        {form.paid && <PaidByChoices label={words.how} value={form.paidBy} onChange={(paidBy) => set({ paidBy })} />}
+        <DayField label={text.date} value={form.date} onChange={(date) => set({ date })} {...paidDays()} />
+        <Field label={text.note} value={form.note} onChangeText={(note) => set({ note })} maxLength={200} />
+        <Fold title={words.more} shows={[form.paidTo, form.number, form.more].filter(Boolean).join(', ')}>
+          <Field label={words.paidTo} placeholder={words.paidToExample} value={form.paidTo} onChangeText={(paidTo) => set({ paidTo })} autoCapitalize="words" maxLength={200} />
+          <Field label={words.number} value={form.number} onChangeText={(number) => set({ number })} autoCapitalize="characters" autoCorrect={false} maxLength={120} />
+          {form.paid && <DayField label={words.paidOn} value={form.paidOn || form.date} onChange={(paidOn) => set({ paidOn })} {...paidDays()} />}
+          <Field label={words.notes} value={form.more} onChangeText={(more) => set({ more })} multiline maxLength={1000} />
+        </Fold>
+      </Group>
+      {needsReason && changed && (
+        <Group>
+          <Field label={words.reason} placeholder={text.reasonExample} value={reason} onChangeText={setReason} maxLength={200} />
+        </Group>
+      )}
       <Text size="small" color={colors.muted}>
         {words.note}
       </Text>
