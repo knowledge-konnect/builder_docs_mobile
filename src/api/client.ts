@@ -190,6 +190,8 @@ async function forget() {
   newOwner = undefined;
   accessToken = '';
   clearSaved();
+  loading.clear();
+  recent.clear();
   await deleteToken();
 }
 
@@ -207,13 +209,26 @@ async function loggedIn<T>(send: () => Promise<Answer>): Promise<T> {
 
 const loading = new Map<string, Promise<unknown>>();
 
+// Screens that open one after the other need the same lists, so an answer is used again for 5 seconds.
+// A save on this phone, a pull to refresh and a log out throw the answers away.
+const recent = new Map<string, { answer: unknown; at: number }>();
+export const forgetRecent = () => recent.clear();
+
 // Home needs the same list for more than one thing. Calls for it at the same time share one request.
 export function get<T>(path: string): Promise<T> {
+  const known = recent.get(path);
+  if (known && Date.now() - known.at < 5000) return Promise.resolve(known.answer as T);
   const same = loading.get(path);
   if (same) return same as Promise<T>;
-  const mine: Promise<T> = loggedIn<T>(() => sendPatiently(path)).finally(() => {
-    if (loading.get(path) === mine) loading.delete(path);
-  });
+  const mine: Promise<T> = loggedIn<T>(() => sendPatiently(path))
+    .then((answer) => {
+      // Not when something was saved in the meantime
+      if (loading.get(path) === mine) recent.set(path, { answer, at: Date.now() });
+      return answer;
+    })
+    .finally(() => {
+      if (loading.get(path) === mine) loading.delete(path);
+    });
   loading.set(path, mine);
   return mine;
 }
@@ -228,6 +243,7 @@ const changing = <T>(send: () => Promise<T>) =>
   send().finally(() => {
     changedAt = Date.now();
     loading.clear(); // what is loading now is from before this change
+    recent.clear();
   });
 
 let unanswered: { save: string; key: string } | undefined;

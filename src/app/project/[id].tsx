@@ -2,11 +2,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { getPhotos, type Photo, sharePhoto } from '@/api/photos';
-import { getPlan } from '@/api/plan';
-import { getProject } from '@/api/projects';
+import { getPlan, type Plan } from '@/api/plan';
+import { getListed, getProject, type Project, setStatus } from '@/api/projects';
 import { Button } from '@/components/Button';
 import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
+import { Menu, type MenuItem } from '@/components/Menu';
 import { NextSteps } from '@/components/NextSteps';
 import { Nothing } from '@/components/Nothing';
 import { PaymentPlan } from '@/components/PaymentPlan';
@@ -19,18 +20,27 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees } from '@/format';
-import { ClockCounterClockwiseIcon, FileTextIcon, HandshakeIcon, WhatsappLogoIcon } from '@/icons';
+import { ClockCounterClockwiseIcon, FileTextIcon, HandshakeIcon, ListIcon, PauseIcon, PencilSimpleIcon, PlayIcon, ProhibitIcon, WhatsappLogoIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 import { showToast } from '@/toast';
 import { useSave } from '@/useSave';
 import { useLoad } from '@/useLoad';
 
 const words = text.projectPage;
+type Page = [Project, Photo[], Plan];
+const noPlan: Plan = { stages: [], nextSteps: [] };
+
+const getPage = (id: string): Promise<Page> => Promise.all([getProject(id), getPhotos(id), getPlan(id).catch(() => noPlan)]);
+const getFirst = (id: string): Page | undefined => {
+  const listed = getListed(id);
+  return listed && [listed, [], noPlan];
+};
 
 export default function ProjectPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getProject(id), getPhotos(id), getPlan(id).catch(() => ({ stages: [], nextSteps: [] }))]), [id]), `project ${id}`, false);
+  const { data, partial, failed, load, pull } = useLoad(useCallback(() => getPage(id), [id]), `project ${id}`, false, () => getFirst(id));
   const sharing = useSave();
+  const changing = useSave();
   const [sharedId, setSharedId] = useState('');
   if (!data || failed) return <Loading failed={failed} retry={load} />;
   const [project, photos, plan] = data;
@@ -46,14 +56,44 @@ export default function ProjectPage() {
     );
   };
   const name = encodeURIComponent(project.name);
+  const edit = () => router.push(`/new-project?edit=${id}`);
+  const change = (status: 'in_progress' | 'on_hold') =>
+    changing.run(
+      () => setStatus(id, status),
+      () => {
+        changing.stop();
+        showToast(text.saved);
+        load();
+      },
+    );
+  // The same steps as on the website. A project is finished from What to do next.
+  const items: MenuItem[] = [{ title: text.projectForm.edit, icon: PencilSimpleIcon, onPress: edit }];
+  if (project.status === 'planned' || project.status === 'on_hold') items.push({ title: project.status === 'planned' ? words.start : words.again, icon: PlayIcon, onPress: () => change('in_progress') });
+  if (project.status === 'planned' || project.status === 'in_progress') items.push({ title: words.hold, icon: PauseIcon, onPress: () => change('on_hold') });
+  if (project.status !== 'completed') {
+    items.push({
+      title: words.cancel,
+      icon: ProhibitIcon,
+      ask: {
+        title: words.cancelTitle(project.name),
+        note: words.cancelNote,
+        button: words.cancel,
+        run: () => setStatus(id, 'cancelled'),
+        done: () => {
+          showToast(words.cancelled);
+          router.back();
+        },
+      },
+    });
+  }
   return (
     <Screen
       pull={pull}
-      header={<TopBar title={project.name} note={[project.customer, project.place].filter(Boolean).join(', ')} />}
+      header={<TopBar title={project.name} note={[project.status === 'on_hold' && text.projectStatus.on_hold, project.customer, project.place].filter(Boolean).join(', ')} right={<Menu items={items} />} />}
       footer={
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Button title={words.addExpense} kind="outline" onPress={() => router.push(`/expense?project=${id}`)} />
+            <Button title={words.addExpense} kind="outline" onPress={() => router.push(`/add-expense?project=${id}`)} />
           </View>
           {project.customerId !== '' && (
             <View style={{ flex: 1 }}>
@@ -63,6 +103,11 @@ export default function ProjectPage() {
         </View>
       }
     >
+      {changing.problem !== '' && (
+        <Text color={colors.red} accessibilityLiveRegion="polite">
+          {changing.problem}
+        </Text>
+      )}
       <View style={styles.money}>
         <Money title={words.contract} amount={project.contract} />
         <Money title={words.toCollect} amount={project.toCollect} color={colors.amber} />
@@ -75,6 +120,7 @@ export default function ProjectPage() {
 
       <List
         rows={[
+          { key: 'details', title: words.details, note: words.detailsNote, icon: ListIcon, onPress: edit },
           ...(project.customerId ? [{ key: 'weekly', title: text.weekly.title, note: words.weeklyNote, icon: WhatsappLogoIcon, onPress: () => router.push(`/weekly?project=${id}`) }] : []),
           ...(project.customerId ? [{ key: 'extra', title: text.extra.title, note: words.extraNote, icon: HandshakeIcon, onPress: () => router.push(`/extra?project=${id}`) }] : []),
           { key: 'documents', title: text.documents.title, note: words.documentsNote, icon: FileTextIcon, onPress: () => router.push(`/documents?project=${id}&name=${name}`) },
@@ -94,7 +140,7 @@ export default function ProjectPage() {
 
       <Section title={words.photos} link={words.addPhoto} onLink={() => router.push(`/photo?project=${id}`)}>
         <View style={{ gap: space.m }}>
-          {photos.length === 0 && <Nothing title={words.noPhotos} />}
+          {photos.length === 0 && !partial && <Nothing title={words.noPhotos} />}
           {sharing.problem !== '' && (
             <Text color={colors.red} accessibilityLiveRegion="polite">
               {sharing.problem}

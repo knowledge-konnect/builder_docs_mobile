@@ -37,3 +37,7 @@ export { PackageIcon } from 'phosphor-react-native/src/icons/Package';
 export { BriefcaseIcon } from 'phosphor-react-native/src/icons/Briefcase';
 export { HandshakeIcon } from 'phosphor-react-native/src/icons/Handshake';
 export { PencilSimpleIcon } from 'phosphor-react-native/src/icons/PencilSimple';
+export { DotsThreeVerticalIcon } from 'phosphor-react-native/src/icons/DotsThreeVertical';
+export { ProhibitIcon } from 'phosphor-react-native/src/icons/Prohibit';
+export { PlayIcon } from 'phosphor-react-native/src/icons/Play';
+export { PauseIcon } from 'phosphor-react-native/src/icons/Pause';

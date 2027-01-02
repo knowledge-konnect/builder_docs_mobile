@@ -71,7 +71,7 @@ export default function NewQuotation() {
   const subtotal = rounded(items.reduce((sum, one) => sum + costOf(one), 0));
   const tax = rounded((subtotal * gst) / 100);
   const percent = rounded(parts.reduce((sum, one) => sum + one.percent, 0));
-  const missing = !contact ? text.newProject.needCustomer : !project.trim() ? text.newProject.needName : !type ? text.newProject.needType : !items.length ? words.needWork : parts.some((one) => !one.name.trim()) ? words.needPart : percent !== 100 && words.partsNot100(percent);
+  const missing = !contact ? words.needCustomer : !project.trim() ? words.needName : !type ? words.needType : !items.length ? words.needWork : parts.some((one) => !one.name.trim()) ? words.needPart : percent !== 100 && words.partsNot100(percent);
   const changePart = (at: number, change: Partial<Part>) => setParts(parts.map((one, i) => (i === at ? { ...one, ...change } : one)));
 
   const save = () =>
@@ -86,12 +86,12 @@ export default function NewQuotation() {
     <Screen header={<TopBar title={words.title} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onPress={save} />}>
       <LeaveGuard when={(project !== '' || items.length > 0) && !saving.busy} />
       {customers.length ? (
-        <Select label={text.newProject.customer} placeholder={text.newProject.needCustomer} options={customers.map((one) => ({ value: one.id, title: one.name, note: one.phone }))} value={contactId} onChange={setContactId} />
+        <Select label={words.customer} placeholder={words.needCustomer} options={customers.map((one) => ({ value: one.id, title: one.name, note: one.phone }))} value={contactId} onChange={setContactId} />
       ) : (
-        <Button title={text.newProject.addCustomer} kind="outline" onPress={() => router.replace('/new-person?type=customer&then=quotation')} />
+        <Button title={words.addCustomer} kind="outline" onPress={() => router.replace('/new-person?type=customer&then=quotation')} />
       )}
-      <Field label={text.newProject.name} value={project} onChangeText={setProject} placeholder={text.newProject.example} autoCapitalize="words" />
-      <Select label={text.newProject.type} placeholder={text.newProject.needType} options={types.map((one) => ({ value: one.id, title: one.name }))} value={typeId} onChange={setTypeId} />
+      <Field label={words.project} value={project} onChangeText={setProject} placeholder={words.example} autoCapitalize="words" />
+      <Select label={words.type} placeholder={words.needType} options={types.map((one) => ({ value: one.id, title: one.name }))} value={typeId} onChange={setTypeId} />
 
       <Section title={words.work}>
         {items.length > 0 && <List rows={items.map((one, i) => ({ key: String(i), title: one.name, note: [one.quantity, one.unit, '×', rupees(one.rate)].filter(Boolean).join(' '), right: <Text size="strong">{rupees(costOf(one))}</Text>, onPress: () => setOpen(i) }))} />}
