@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { problemOf } from '@/api/client';
 import { type Entry, getReceived, getSpent, pageSize } from '@/api/history';
+import { useFind } from '@/components/Find';
 import { Choices } from '@/components/Choices';
 import type { Row } from '@/components/List';
 import { Loading } from '@/components/Loading';
@@ -34,32 +36,50 @@ function Entries({ show, project, name }: { show: Show; project?: string; name?:
   const get = show === 'in' ? getReceived : getSpent;
   const { data: first, failed, load, pull } = useLoad(useCallback(() => get(1, project), [get, project]), project ? `history ${show} ${project}` : `history ${show}`, !project);
   const [later, setLater] = useState<Entry[][]>([]);
+  const [every, setEvery] = useState<Entry[]>();
   const asking = useRef(0); // the page that is loading
   useEffect(() => {
+    setEvery(undefined);
     setLater([]); // the first page is new, so the next ones have to be too
     asking.current = 0;
   }, [first]);
 
+  const all = every ?? [...(first ?? []), ...later.flat()];
+  const more = !every && (later.at(-1) ?? first ?? []).length === pageSize;
+  const find = useFind(all, { words: (one) => `${one.name} ${one.project} ${one.amount}`, hint: words.find });
+  // A search has to look at everything, not only at the pages that are here
+  const needsAll = find.on && more;
+  useEffect(() => {
+    if (!needsAll) return;
+    let here = true;
+    get(0, project).then(
+      (list) => here && setEvery(list),
+      (error) => here && showToast(`${text.notRefreshed} ${text.problem[problemOf(error)]}`),
+    );
+    return () => {
+      here = false;
+    };
+  }, [needsAll, get, project]);
+
   const title = <TopBar title={words.title} note={name} />;
   if (!first || failed) return <Loading failed={failed} retry={load} title={words.title} look="list" />;
 
-  const all = [...first, ...later.flat()];
-  const more = (later.at(-1) ?? first).length === pageSize;
   const next = async () => {
     const number = later.length + 2;
-    if (!more || asking.current === number) return;
+    if (!more || find.on || asking.current === number) return;
     asking.current = number;
     try {
       const page = await get(number, project);
       if (asking.current === number) setLater((pages) => [...pages, page]);
-    } catch {
+    } catch (error) {
       asking.current = 0;
-      showToast(text.notRefreshed);
+      showToast(`${text.notRefreshed} ${text.problem[problemOf(error)]}`);
     }
   };
   return (
-    <ListScreen pull={pull} header={title} rows={all.map((one) => toRow(one, show, !project))} empty={<Nothing picture title={show === 'in' ? words.noneReceived : words.noneSpent} />} more={more} onEnd={next}>
+    <ListScreen pull={pull} header={title} rows={find.found.map((one) => toRow(one, show, !project))} empty={find.on ? find.empty : <Nothing picture title={show === 'in' ? words.noneReceived : words.noneSpent} />} more={more} onEnd={next}>
       <Choices options={views} value={show} onChange={(value) => router.setParams({ show: value })} />
+      {find.bar}
     </ListScreen>
   );
 }

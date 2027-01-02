@@ -6,7 +6,7 @@ import { ProgressBar } from '@/components/ProgressBar';
 import { Section } from '@/components/Section';
 import { Text } from '@/components/Text';
 import { text } from '@/en';
-import { BuildingsIcon, CaretRightIcon, CheckIcon } from '@/icons';
+import { CaretRightIcon, CheckIcon, FileTextIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 
 const words = text.guide;
@@ -25,7 +25,7 @@ export function StartGuide({ guide }: { guide: Guide }) {
   return (
     <>
       {guide.readyForProject.length > 0 && (
-        <List rows={guide.readyForProject.map(({ quotationId, customerName }) => ({ key: quotationId, icon: BuildingsIcon, title: words.accepted(customerName ?? ''), note: words.create, noteColor: colors.primaryText, onPress: () => router.push(`/new-project?quotation=${quotationId}`) }))} />
+        <List rows={guide.readyForProject.map(({ quotationId, customerName }) => ({ key: quotationId, icon: FileTextIcon, title: words.accepted(customerName ?? ''), note: words.create, noteColor: colors.primaryText, onPress: () => router.push(`/new-project?quotation=${quotationId}`) }))} />
       )}
       {next && (
         <Section title={words.title}>

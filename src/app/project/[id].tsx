@@ -22,7 +22,7 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees } from '@/format';
-import { BuildingsIcon, ClockCounterClockwiseIcon, FileTextIcon, HandCoinsIcon, HandshakeIcon, ListIcon, PackageIcon, PauseIcon, PencilSimpleIcon, PlayIcon, ProhibitIcon, UserIcon, UsersThreeIcon, WhatsappLogoIcon } from '@/icons';
+import { ClockCounterClockwiseIcon, EyeIcon, FolderOpenIcon, HandshakeIcon, KeyIcon, ListIcon, PackageIcon, PauseIcon, PencilSimpleIcon, PlayIcon, PlusCircleIcon, ProhibitIcon, UserIcon, WhatsappLogoIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 import { showToast } from '@/toast';
 import { useSave } from '@/useSave';
@@ -47,6 +47,7 @@ export default function ProjectPage() {
   const sharing = useSave();
   const changing = useSave();
   const [sharedId, setSharedId] = useState('');
+  const [allPhotos, setAllPhotos] = useState(false);
   if (!data || failed) return <Loading failed={failed} retry={load} />;
   const [project, photos, plan, flats] = data;
   const share = (photo: Photo) => {
@@ -94,7 +95,7 @@ export default function ProjectPage() {
   const sells = project.model === 'property_development'; // flats, each with its own buyer
   const over = project.status === 'cancelled'; // only to look at
   // What has to come before any money
-  const first = over || project.status === 'completed' ? undefined : !sells && !project.customerId ? { title: words.needCustomer, note: words.needCustomerNote, icon: UserIcon, onPress: edit } : flats === 0 ? { title: words.needFlats, note: words.needFlatsNote, icon: BuildingsIcon, onPress: () => router.push(`/new-flat?project=${id}`) } : undefined;
+  const first = over || project.status === 'completed' ? undefined : !sells && !project.customerId ? { title: words.needCustomer, note: words.needCustomerNote, icon: UserIcon, onPress: edit } : flats === 0 ? { title: words.needFlats, note: words.needFlatsNote, icon: KeyIcon, onPress: () => router.push(`/new-flat?project=${id}`) } : undefined;
   return (
     <Screen
       pull={pull}
@@ -132,21 +133,15 @@ export default function ProjectPage() {
       )}
 
       {!over && plan.nextSteps.length > 0 && <NextSteps steps={plan.nextSteps} projectId={id} reload={load} />}
-      {!over && plan.stages.length > 0 && <PaymentPlan payments={plan.stages} projectId={id} />}
 
-      <List
-        rows={[
-          ...(sells ? [{ key: 'flats', title: text.flats.title, note: text.flats.note, icon: BuildingsIcon, onPress: () => router.push(`/flats?project=${id}&name=${name}`) }] : []),
-          ...(project.model === 'material_supply' ? [{ key: 'orders', title: text.orders.title, note: text.orders.note, icon: PackageIcon, onPress: () => router.push(`/orders?project=${id}&name=${name}`) }] : []),
-          ...(over ? [] : [{ key: 'details', title: words.details, note: words.detailsNote, icon: ListIcon, onPress: edit }]),
-          ...(project.customerId && !over ? [{ key: 'weekly', title: text.weekly.title, note: words.weeklyNote, icon: WhatsappLogoIcon, onPress: () => router.push(`/weekly?project=${id}`) }] : []),
-          ...(project.customerId && !over ? [{ key: 'extra', title: text.extra.title, note: words.extraNote, icon: HandshakeIcon, onPress: () => router.push(`/extra?project=${id}`) }] : []),
-          { key: 'documents', title: text.documents.title, note: words.documentsNote, icon: FileTextIcon, onPress: () => router.push(`/documents?project=${id}&name=${name}`) },
-          { key: 'investors', title: text.investors.title, note: text.investors.note, icon: HandCoinsIcon, onPress: () => router.push(`/project-investors?project=${id}&name=${name}`) },
-          { key: 'access', title: text.access.title, note: text.access.note, icon: UsersThreeIcon, onPress: () => router.push(`/access?project=${id}`) },
-          { key: 'history', title: words.history, note: words.historyNote, icon: ClockCounterClockwiseIcon, onPress: () => router.push(`/history?project=${id}&name=${name}`) },
-        ]}
-      />
+      {(sells || project.model === 'material_supply') && (
+        <List
+          rows={[
+            ...(sells ? [{ key: 'flats', title: text.flats.title, note: text.flats.note, icon: KeyIcon, onPress: () => router.push(`/flats?project=${id}&name=${name}`) }] : []),
+            ...(project.model === 'material_supply' ? [{ key: 'orders', title: text.orders.title, note: text.orders.note, icon: PackageIcon, onPress: () => router.push(`/orders?project=${id}&name=${name}`) }] : []),
+          ]}
+        />
+      )}
 
       <Section title={words.stages} link={over ? undefined : text.stage.add} onLink={() => router.push(`/new-stage?project=${id}`)}>
         <View style={styles.row}>
@@ -166,10 +161,27 @@ export default function ProjectPage() {
               {sharing.problem}
             </Text>
           )}
-          {photos.map((photo) => (
+          {(allPhotos ? photos : photos.slice(0, 3)).map((photo) => (
             <PhotoRow key={photo.id} photo={photo} title={photo.note || photo.stage} busy={sharing.busy && sharedId === photo.id} onShare={() => share(photo)} />
           ))}
+          {!allPhotos && photos.length > 3 && <Button title={words.allPhotos(photos.length)} kind="link" onPress={() => setAllPhotos(true)} />}
         </View>
+      </Section>
+
+      {!over && plan.stages.length > 0 && <PaymentPlan payments={plan.stages} projectId={id} />}
+
+      <Section title={words.other}>
+        <List
+          rows={[
+            { key: 'history', title: words.history, note: words.historyNote, icon: ClockCounterClockwiseIcon, onPress: () => router.push(`/history?project=${id}&name=${name}`) },
+            { key: 'documents', title: text.documents.title, note: words.documentsNote, icon: FolderOpenIcon, onPress: () => router.push(`/documents?project=${id}&name=${name}`) },
+            ...(project.customerId && !over ? [{ key: 'extra', title: text.extra.title, note: words.extraNote, icon: PlusCircleIcon, onPress: () => router.push(`/extra?project=${id}`) }] : []),
+            ...(project.customerId && !over ? [{ key: 'weekly', title: text.weekly.title, note: words.weeklyNote, icon: WhatsappLogoIcon, onPress: () => router.push(`/weekly?project=${id}`) }] : []),
+            { key: 'investors', title: text.investors.title, note: text.investors.note, icon: HandshakeIcon, onPress: () => router.push(`/project-investors?project=${id}&name=${name}`) },
+            { key: 'access', title: text.access.title, note: text.access.note, icon: EyeIcon, onPress: () => router.push(`/access?project=${id}`) },
+            ...(over ? [] : [{ key: 'details', title: words.details, note: words.detailsNote, icon: ListIcon, onPress: edit }]),
+          ]}
+        />
       </Section>
     </Screen>
   );

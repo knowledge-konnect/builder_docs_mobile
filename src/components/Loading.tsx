@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Animated, type DimensionValue, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { Problem } from '@/api/client';
 import { Button } from '@/components/Button';
 import { IconBadge } from '@/components/IconBadge';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
-import { WifiSlashIcon } from '@/icons';
+import { WarningCircleIcon, WifiSlashIcon } from '@/icons';
 import { isStill } from '@/motion';
 import { box, colors, gradients, radius, space } from '@/theme';
 
 type Look = 'home' | 'list' | 'cards' | 'page';
-type Props = { failed: boolean; retry: () => void; title?: string; tab?: boolean; look?: Look };
+type Props = { failed: Problem | boolean; retry: () => void; title?: string; tab?: boolean; look?: Look };
 
 // The shapes of the page while it loads, in the places where the words will be, or a way to try again.
 // title is the page's own, so the top does not change when the page opens.
@@ -21,8 +22,8 @@ export function Loading({ failed, retry, title = '', tab = false, look = 'page' 
       {look === 'home' && !failed ? <HomeTop /> : <TopBar title={title || (failed ? 'BuilderDocs' : '')} tab={tab} />}
       {failed ? (
         <View style={[styles.body, styles.failed]}>
-          <IconBadge icon={WifiSlashIcon} size={72} />
-          <Text style={{ textAlign: 'center' }}>{text.loadFailed}</Text>
+          <IconBadge icon={failed === 'offline' ? WifiSlashIcon : WarningCircleIcon} size={72} />
+          <Text style={{ textAlign: 'center' }}>{`${text.loadFailed} ${text.problem[failed === true ? 'other' : failed]}`}</Text>
           <Button title={text.tryAgain} onPress={retry} />
         </View>
       ) : (

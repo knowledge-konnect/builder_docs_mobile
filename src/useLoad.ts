@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { forgetRecent, lastChange, me } from '@/api/client';
+import { forgetRecent, lastChange, me, type Problem, problemOf } from '@/api/client';
 import { text } from '@/en';
 import { getSaved, save } from '@/saved';
 import { showToast } from '@/toast';
@@ -23,7 +23,7 @@ export function useLoad<T>(get: () => Promise<T>, name?: string, keep = true, fi
     return saved ?? (part && { data: part, at: partly });
   });
   const [fresh, setFresh] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Problem | false>(false);
   const [refreshing, setRefreshing] = useState(false);
   const [updating, setUpdating] = useState(false);
   const last = useRef(0); // only the last request counts
@@ -44,11 +44,11 @@ export function useLoad<T>(get: () => Promise<T>, name?: string, keep = true, fi
           setFresh(true);
           if (name && me()) save(name, answer, keep);
         },
-        () => {
+        (error) => {
           if (mine !== last.current) return;
           // Something is on the screen already, so keep it
-          if (shown.current && shown.current.at !== partly) showToast(text.notRefreshed);
-          else setFailed(true);
+          if (shown.current && shown.current.at !== partly) showToast(`${text.notRefreshed} ${text.problem[problemOf(error)]}`);
+          else setFailed(problemOf(error));
         },
       )
       .finally(() => {
