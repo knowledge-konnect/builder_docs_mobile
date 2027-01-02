@@ -5,12 +5,13 @@ import { changes } from '@/changes';
 import { text } from '@/en';
 import { getSaved } from '@/saved';
 
-export type Stage = { id: string; name: string; state: 'done' | 'now' | 'next' };
+export type Stage = { id: string; name: string; state: 'done' | 'now' | 'next' | 'hold' | 'skip' };
 export type ProjectStatus = 'in_progress' | 'planned' | 'on_hold' | 'completed';
 export type Work = { id: string; name: string; place: string; status: ProjectStatus; percent: number; stages: Stage[] };
 export type Project = Work & { customer: string; customerId: string; contract: number; received: number; spent: number; toCollect: number };
 
-type StageRow = { id: string; name: string; status: string };
+type StageRow = { id: string; name: string; status: StageStatus };
+export type StageStatus = 'pending' | 'in_progress' | 'completed' | 'on_hold' | 'skipped';
 type ProjectRow = {
   id: string;
   name: string;
@@ -23,8 +24,10 @@ type ProjectRow = {
 };
 type Dashboard = { dashboard: { projectSummaries: { projectId: string; collected: number; expenses: number; netOutstanding: number }[] } };
 
-const states: Record<string, Stage['state']> = { completed: 'done', in_progress: 'now' };
-const toStages = (rows: StageRow[]) => rows.filter((one) => one.status !== 'skipped').map(({ id, name, status }): Stage => ({ id, name, state: states[status] ?? 'next' }));
+const states: Record<StageStatus, Stage['state']> = { completed: 'done', in_progress: 'now', pending: 'next', on_hold: 'hold', skipped: 'skip' };
+const toStages = (rows: StageRow[]) => rows.map(({ id, name, status }): Stage => ({ id, name, state: states[status] ?? 'next' }));
+// Photos are for the work that is done
+const needed = (rows: StageRow[]) => rows.filter((one) => one.status !== 'skipped');
 
 // The work going on now
 export const stageNow = (stages: Stage[]) => stages.find((one) => one.state === 'now');
@@ -84,7 +87,7 @@ type MyProject = { id: string; name: string; siteAddress: string | null; status:
 // GET /api/mobile/my-projects. Has no amounts, so staff never receive them.
 export async function getMyWork(): Promise<Work[]> {
   const { projects } = await get<{ projects: MyProject[] }>('/mobile/my-projects');
-  return projects.sort(byStatus).map(({ id, name, siteAddress, status, percent, stages }) => ({ id, name, place: siteAddress ?? '', status, percent, stages: toStages(stages) }));
+  return projects.sort(byStatus).map(({ id, name, siteAddress, status, percent, stages }) => ({ id, name, place: siteAddress ?? '', status, percent, stages: toStages(needed(stages)) }));
 }
 
 type Type = { id: string; name: string };

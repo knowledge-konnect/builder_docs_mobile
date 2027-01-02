@@ -2,20 +2,24 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { View } from 'react-native';
 import { getGuide } from '@/api/guide';
-import { acceptQuotation, getQuotation } from '@/api/quotations';
+import { answerQuotation, getQuotation, removeQuotation } from '@/api/quotations';
 import { Button } from '@/components/Button';
 import { Facts } from '@/components/Facts';
 import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
+import { Menu, type MenuItem } from '@/components/Menu';
 import { Pill } from '@/components/Pill';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
+import { today } from '@/dates';
 import { text } from '@/en';
 import { fullDay, rupees } from '@/format';
+import { CheckIcon, PencilSimpleIcon, ProhibitIcon, XIcon } from '@/icons';
 import { sharePdf } from '@/sharePdf';
 import { colors, space } from '@/theme';
+import { showToast } from '@/toast';
 import { useLoad } from '@/useLoad';
 import { useSave } from '@/useSave';
 
@@ -33,13 +37,45 @@ export default function QuotationPage() {
   const needsProject = one.status === 'Accepted' && guide?.readyForProject.some(({ quotationId }) => quotationId === id);
   const openProject = () => router.push(`/new-project?quotation=${id}`);
   const problem = sharing.problem || saving.problem;
+  const expired = waits && one.validUntil !== '' && one.validUntil < today();
+  const closed = one.status === 'Rejected' || one.status === 'Expired';
+  const edit = () => router.push(`/new-quotation?edit=${id}`);
+  const changed = () => {
+    showToast(words.answered);
+    load();
+  };
+  const items: MenuItem[] = [
+    ...(one.status !== 'Accepted' && one.status !== 'Completed' ? [{ title: words.edit, icon: PencilSimpleIcon, onPress: edit }] : []),
+    ...(expired ? [{ title: words.yes, icon: CheckIcon, ask: { title: words.yes, note: words.lateNote, button: words.yes, safe: true, reason: true, run: (note: string) => answerQuotation(id, 'Accepted', note), done: changed } }] : []),
+    ...(waits ? [{ title: words.no, icon: XIcon, ask: { title: words.no, note: words.noNote, button: words.noButton, safe: true, reason: true, run: (note: string) => answerQuotation(id, 'Rejected', note), done: changed } }] : []),
+    ...(one.status !== 'Accepted' && one.status !== 'Completed'
+      ? [
+          {
+            title: words.remove,
+            icon: ProhibitIcon,
+            ask: {
+              title: words.removeTitle,
+              note: words.removeNote,
+              button: words.remove,
+              run: () => removeQuotation(id),
+              done: () => {
+                showToast(words.removed);
+                router.back();
+              },
+            },
+          },
+        ]
+      : []),
+  ];
 
   return (
     <Screen
       pull={pull}
-      header={<TopBar title={one.project || one.number} note={[one.customer, one.number].filter(Boolean).join(', ')} />}
+      header={<TopBar title={one.project || one.number} note={[one.customer, one.project && one.number].filter(Boolean).join(', ')} right={items.length > 0 && <Menu items={items} />} />}
       footer={
-        one.status === 'Draft' ? undefined : (
+        one.status === 'Draft' ? (
+          <Button title={words.continue} onPress={edit} />
+        ) : (
           <View style={{ gap: space.s }}>
             {problem !== '' && (
               <Text color={colors.red} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
@@ -47,7 +83,9 @@ export default function QuotationPage() {
               </Text>
             )}
             <Button title={words.share} kind={needsProject ? 'outline' : 'main'} busy={sharing.busy} onPress={() => sharing.run(() => sharePdf('quotations', id, `${words.title} ${one.number}`), sharing.stop, words.shareFailed)} />
-            {waits && <Button title={words.yes} kind="outline" busy={saving.busy} onPress={() => saving.run(() => acceptQuotation(id).then(load), () => (saving.stop(), openProject()))} />}
+            {expired && <Button title={words.newDate} kind="outline" onPress={edit} />}
+            {closed && <Button title={words.change} kind="outline" onPress={edit} />}
+            {waits && !expired && <Button title={words.yes} kind="outline" busy={saving.busy} onPress={() => saving.run(() => answerQuotation(id, 'Accepted').then(load), () => (saving.stop(), openProject()))} />}
             {needsProject && <Button title={words.project} onPress={openProject} />}
           </View>
         )
@@ -58,11 +96,19 @@ export default function QuotationPage() {
         <View>
           <Pill title={text.quotationStatus[one.status]} tone={one.status === 'Accepted' ? 'good' : waits ? 'soon' : 'plain'} />
         </View>
-        {one.status === 'Draft' && <Text color={colors.muted}>{words.website}</Text>}
+        {expired && <Text color={colors.red}>{words.expired}</Text>}
+        {one.reason !== '' && <Text color={colors.muted}>{`${words.reason}: ${one.reason}`}</Text>}
+        {one.status === 'Accepted' && (
+          <Text size="small" color={colors.muted} style={{ textAlign: 'center' }}>
+            {words.locked}
+          </Text>
+        )}
       </View>
-      <Section title={text.newQuotation.work}>
-        <List rows={one.items.map((item, i) => ({ key: String(i), title: item.name, note: item.note ? undefined : [item.quantity, item.unit, '×', rupees(item.rate)].filter(Boolean).join(' '), right: item.note ? undefined : <Text size="strong">{rupees(item.amount)}</Text> }))} />
-      </Section>
+      {one.items.length > 0 && (
+        <Section title={text.newQuotation.work}>
+          <List rows={one.items.map((item, i) => ({ key: String(i), title: item.name, note: item.note ? undefined : [item.quantity, item.unit, '×', rupees(item.rate)].filter(Boolean).join(' '), right: item.note ? undefined : <Text size="strong">{rupees(item.amount)}</Text> }))} />
+        </Section>
+      )}
       <Facts
         facts={[
           ...one.charges.map((charge): [string, string] => [charge.name, rupees(charge.amount)]),
@@ -72,7 +118,7 @@ export default function QuotationPage() {
           ...(one.validUntil ? [[words.valid, fullDay(one.validUntil)] as [string, string]] : []),
         ]}
       />
-      {one.parts.length > 0 && (
+      {one.parts.length > 0 && one.amount > 0 && (
         <Section title={text.projectPage.plan}>
           <List rows={one.parts.map((part, i) => ({ key: String(i), title: part.name, note: `${part.percent}%`, right: <Text size="strong">{rupees(part.amount)}</Text> }))} />
         </Section>

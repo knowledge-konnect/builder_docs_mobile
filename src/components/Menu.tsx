@@ -11,8 +11,8 @@ import { DotsThreeVerticalIcon, type Icon } from '@/icons';
 import { colors, space } from '@/theme';
 import { useSave } from '@/useSave';
 
-// ask is for something that cannot be undone: it says what happens, and can need a reason
-type Ask = { title: string; note: string; button: string; reason?: boolean; run: (reason: string) => Promise<unknown>; done: () => void };
+// ask is for something that needs a second look: it says what happens, and can need a reason. safe has no red button.
+type Ask = { title: string; note: string; button: string; safe?: boolean; reason?: boolean; run: (reason: string) => Promise<unknown>; done: () => void };
 export type MenuItem = { title: string; note?: string; icon: Icon; onPress?: () => void; ask?: Ask };
 
 // The three dots at the top right of a page: edit, cancel and the like
@@ -42,7 +42,7 @@ export function Menu({ items, note }: { items: MenuItem[]; note?: string }) {
             )}
             <Button
               title={ask.button}
-              kind="danger"
+              kind={ask.safe ? 'main' : 'danger'}
               disabled={ask.reason && !reason.trim()}
               busy={saving.busy}
               onPress={() =>

@@ -17,7 +17,7 @@ import { TopBar } from '@/components/TopBar';
 import { callPhone, openWhatsApp } from '@/contact';
 import { text } from '@/en';
 import { dueWords, rupees } from '@/format';
-import { PencilSimpleIcon, PhoneIcon, ProhibitIcon, WhatsappLogoIcon } from '@/icons';
+import { FileTextIcon, PencilSimpleIcon, PhoneIcon, ProhibitIcon, WhatsappLogoIcon } from '@/icons';
 import { colors, space, status } from '@/theme';
 import { showToast } from '@/toast';
 import { useLoad } from '@/useLoad';
@@ -87,6 +87,7 @@ export default function PersonPage() {
         </View>
       )}
       {facts.length > 0 && <Facts facts={facts} />}
+      {type === 'customer' && <List rows={[{ key: 'statement', title: text.statement.title, note: text.statement.note, icon: FileTextIcon, onPress: () => router.push(`/statement?person=${id}`) }]} />}
       {type === 'customer' && <Projects projects={projects} />}
       {type === 'supplier' && <Bills bills={bills} />}
     </Screen>

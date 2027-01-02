@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { getInvoices } from '@/api/invoices';
+import { Button } from '@/components/Button';
 import { InvoicePill } from '@/components/InvoicePill';
 import { Loading } from '@/components/Loading';
 import { Nothing } from '@/components/Nothing';
@@ -9,6 +10,7 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees } from '@/format';
+import { PlusIcon } from '@/icons';
 import { useLoad } from '@/useLoad';
 
 const title = text.more.invoices.title;
@@ -20,6 +22,7 @@ export default function Invoices() {
     <ListScreen
       pull={pull}
       header={<TopBar title={title} />}
+      footer={<Button title={text.invoice.add} icon={PlusIcon} onPress={() => router.push('/new-invoice')} />}
       empty={<Nothing picture title={text.invoice.none} />}
       rows={invoices.map(({ id, number, customer, project, projectId, amount, state }) => ({
         key: id,

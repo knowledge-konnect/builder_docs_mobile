@@ -1,5 +1,10 @@
-import { get, post } from '@/api/client';
+import { ApiError, get, post, remove } from '@/api/client';
+import { getCompany } from '@/api/company';
+import { getCustomers, getPerson, phoneOf } from '@/api/people';
+import { getTypes } from '@/api/projects';
 import { addDays, today } from '@/dates';
+import { text } from '@/en';
+import { newId } from '@/newId';
 
 export type QuotationStatus = 'Draft' | 'Generated' | 'Sent' | 'Accepted' | 'Rejected' | 'Expired' | 'Completed' | 'Cancelled';
 export type Quotation = { id: string; number: string; customer: string; amount: number; status: QuotationStatus };
@@ -14,8 +19,8 @@ export async function getQuotations(): Promise<Quotation[]> {
   return quotations.map(toQuotation);
 }
 
-export type Item = { name: string; quantity: number; unit: string; rate: number };
-export type Part = { name: string; percent: number };
+type Item = { name: string; quantity: number; unit: string; rate: number };
+type Part = { name: string; percent: number };
 export type FullQuotation = Quotation & {
   phone: string;
   project: string;
@@ -34,6 +39,7 @@ export type FullQuotation = Quotation & {
   excluded: string[];
   terms: string[];
   notes: string;
+  reason: string; // why the customer said no, or the note with a late yes
 };
 
 type Ordered = { display_order?: number | null };
@@ -50,6 +56,7 @@ type FullRow = Row & {
   tax_percentage: number;
   tax_amount: number;
   notes: string | null;
+  status_note: string | null;
   additional_charge_items: { description: string; amount: number }[] | null;
   document_sections: (Ordered & { document_items: (Ordered & { description: string; quantity: number; unit: string | null; rate: number; amount: number; row_type: string })[] })[];
   document_specifications: (Ordered & { specification_type: string | null; description: string | null })[];
@@ -88,45 +95,220 @@ export async function getQuotation(id: string): Promise<FullQuotation> {
     excluded: words(one.document_exclusions),
     terms: words(one.document_terms),
     notes: one.notes ?? '',
+    reason: one.status_note ?? '',
   };
 }
 
-type New = {
-  id: string; // made on the phone, so sending it twice makes one quotation
-  customer: { id: string; name: string; phone: string; place: string };
+// What the form asks. section is the part of the work it belongs to, as the website groups it.
+export type Work = { id?: string; section: number; name: string; quantity: number; unit: string; rate: number; note?: boolean; unitId?: string | null };
+export type Charge = { id?: string; name: string; amount: number | null };
+export type Stage = { id?: string; name: string; percent: number; notes?: string | null; dueDate?: string | null; status?: string | null };
+export type Discount = 'None' | 'Percentage' | 'Fixed Amount';
+export type QuotationForm = {
+  customerId: string; // a contact, or the customer of an old quotation that is no contact
   project: string;
-  type: { id: string; name: string };
-  items: Item[];
-  gst: number;
-  parts: Part[];
-  terms: string[];
-  days: number;
+  typeId: string;
+  sections: { id?: string; title: string }[];
+  items: Work[];
+  charges: Charge[];
+  discountType: Discount;
+  discount: number | null;
+  taxOn: boolean;
+  taxName: string;
+  taxRate: number;
+  taxRateId: string | null;
+  parts: Stage[];
+  date: string;
+  validUntil: string;
+  place: string;
+  city: string;
+  state: string;
+  floors: string;
+  area: string;
+  areaUnit: string;
+  terms: string; // one on each line
+  notes: string; // for the customer
 };
 
-// POST /api/quotations. The server works out the totals and gives the number.
-export async function addQuotation({ id, customer, project, type, items, gst, parts, terms, days }: New) {
-  const listed = <T extends object>(rows: T[], tail: number) => rows.map((row, i) => ({ ...row, id: id.slice(0, -5) + tail + String(i).padStart(4, '0'), displayOrder: i }));
-  await post<void>('/quotations', {
-    quotation: {
-      id,
-      status: 'GENERATED',
-      quotationDate: today(),
-      validUntil: addDays(today(), days),
-      validity: `${days} Days`,
-      customerPartyId: customer.id,
-      customer: { name: customer.name, mobile: customer.phone, city: customer.place || null },
-      projectTypeId: type.id,
-      project: { name: project, projectType: type.name },
-      boqSections: [{ id: `${id.slice(0, -5)}10000`, title: 'Work', displayOrder: 0, items: listed(items.map((one) => ({ description: one.name, quantity: one.quantity, unit: one.unit, rate: one.rate })), 2) }],
-      discount: { type: 'None', value: 0 },
-      tax: { applicable: gst > 0, name: 'GST', rate: gst },
-      additionalCharges: [],
-      paymentSchedule: listed(parts.map((one) => ({ name: one.name, percentage: one.percent })), 3),
-      terms: listed(terms.map((one) => ({ text: one })), 4),
+const rounded = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
+export const costOf = ({ quantity, rate }: { quantity: number; rate: number }) => rounded(quantity * rate);
+
+// The same steps as the server, which works out the saved amounts
+export function totalsOf({ items, charges, discountType, discount, taxOn, taxRate }: QuotationForm) {
+  const work = rounded(items.reduce((sum, one) => sum + (one.note ? 0 : costOf(one)), 0));
+  const extra = rounded(charges.reduce((sum, one) => sum + (one.amount ?? 0), 0));
+  const before = rounded(work + extra);
+  const off = discountType === 'Percentage' ? rounded((before * (discount ?? 0)) / 100) : discountType === 'Fixed Amount' ? (discount ?? 0) : 0;
+  const taxed = rounded(before - off);
+  const tax = taxOn ? rounded((taxed * taxRate) / 100) : 0;
+  return { work, extra, before, off, tax, total: rounded(taxed + tax) };
+}
+
+// The website's own terms, for a company that has not saved any
+const usualTerms = [
+  'This quotation is valid for 30 days from the quotation date. Rates are subject to revision after the validity period.',
+  'Payments shall be made as per the agreed payment schedule. Applicable taxes shall be paid extra as per government rules.',
+  'Any work outside the approved scope, or changes requested after work commences, will be charged additionally at mutually agreed rates.',
+  'Quoted rates are based on prevailing material prices. Significant variations in material cost may be adjusted as mutually agreed.',
+  'The client shall provide clear site access, approved drawings, and necessary permissions to avoid delays.',
+];
+
+// The website keeps the company's terms as text
+function readTerms(saved?: string | null): string[] {
+  if (!saved) return usualTerms;
+  try {
+    const terms: unknown = JSON.parse(saved);
+    return Array.isArray(terms) ? terms.map((one) => String(one?.text ?? '')).filter(Boolean) : usualTerms;
+  } catch {
+    return usualTerms;
+  }
+}
+
+const firstParts: Stage[] = [
+  { name: text.newQuotation.parts.advance, percent: 30 },
+  { name: text.newQuotation.parts.half, percent: 40 },
+  { name: text.newQuotation.parts.end, percent: 30 },
+];
+
+type CustomerRow = { name: string; mobile: string | null; email: string | null; address: string | null; city: string | null; state: string | null; pincode: string | null };
+// Everything the server saves again with an edit, also what the form does not show
+type SavedRow = Omit<FullRow, 'customers' | 'additional_charge_items' | 'document_sections' | 'document_specifications' | 'document_terms' | 'payment_schedules'> & {
+  version: number;
+  customer_id: string | null;
+  party_id: string | null;
+  customers: CustomerRow | null;
+  project_type_id: string | null;
+  project_type: string | null;
+  project_state: string | null;
+  area_unit_id: string | null;
+  builtup_area: number | null;
+  area_unit: string | null;
+  floors: string | null;
+  tax_rate_id: string | null;
+  discount: number;
+  discount_type: Discount | null;
+  validity: string | null;
+  questionnaire: unknown;
+  internal_notes: string | null;
+  status_note: string | null;
+  additional_charges: number;
+  additional_charge_items: { id?: string; description: string; amount: number }[] | null;
+  document_sections: (Ordered & { id: string; section_name: string | null; document_items: (Ordered & { id: string; description: string | null; quantity: number; unit: string | null; unit_id: string | null; rate: number; row_type: string })[] })[];
+  document_specifications: (Ordered & { id: string; specification_type: string | null; description: string | null })[];
+  document_terms: (Ordered & { id: string; description: string })[];
+  payment_schedules: (Ordered & { id: string; stage_name: string; percentage: number | null; amount: number | null; due_date: string | null; status: string | null; notes: string | null })[];
+};
+
+function toForm(row: SavedRow): QuotationForm {
+  const sections = inOrder(row.document_sections);
+  const charges = row.additional_charge_items?.length ? row.additional_charge_items.map((one): Charge => ({ id: one.id, name: one.description, amount: Number(one.amount) })) : Number(row.additional_charges) > 0 ? [{ name: 'Additional charges', amount: Number(row.additional_charges) }] : [];
+  return {
+    customerId: row.party_id ?? row.customer_id ?? '',
+    project: row.project_name ?? '',
+    typeId: row.project_type_id ?? '',
+    sections: sections.length ? sections.map(({ id, section_name }) => ({ id, title: section_name ?? '' })) : [{ title: text.newQuotation.section }],
+    items: sections.flatMap((section, at) => inOrder(section.document_items).map((one): Work => ({ id: one.id, section: at, name: one.description ?? '', quantity: Number(one.quantity), unit: one.unit ?? '', unitId: one.unit_id, rate: Number(one.rate), note: one.row_type === 'note' }))),
+    charges,
+    discountType: row.discount_type ?? (Number(row.discount) > 0 ? 'Fixed Amount' : 'None'),
+    discount: Number(row.discount) || null,
+    taxOn: row.tax_applicable ?? Number(row.tax_percentage) > 0,
+    taxName: row.tax_name ?? 'GST',
+    taxRate: Number(row.tax_percentage),
+    taxRateId: row.tax_rate_id,
+    parts: inOrder(row.payment_schedules).map((one) => ({ id: one.id, name: one.stage_name, percent: Number(one.percentage ?? 0), notes: one.notes, dueDate: one.due_date, status: one.status })),
+    date: row.quotation_date?.slice(0, 10) ?? today(),
+    validUntil: row.valid_until?.slice(0, 10) ?? '',
+    place: row.project_location ?? '',
+    city: row.project_city ?? '',
+    state: row.project_state ?? '',
+    floors: row.floors ?? '',
+    area: row.builtup_area === null ? '' : String(Number(row.builtup_area)),
+    areaUnit: row.area_unit ?? '',
+    terms: words(row.document_terms).join('\n'),
+    notes: row.notes ?? '',
+  };
+}
+
+// Everything the form needs. Without an id it is for a new quotation.
+export async function getQuotationForm(id?: string, customerId = '') {
+  const [contacts, types, company, saved] = await Promise.all([getCustomers(), getTypes(), getCompany(), id ? get<{ quotation: SavedRow }>(`/quotations/${id}`) : undefined]);
+  const row = saved?.quotation;
+  const form: QuotationForm = row
+    ? toForm(row)
+    : { customerId, project: '', typeId: '', sections: [{ title: text.newQuotation.section }], items: [], charges: [], discountType: 'None', discount: null, taxOn: false, taxName: 'GST', taxRate: 0, taxRateId: null, parts: firstParts, date: today(), validUntil: addDays(today(), company.default_validity_days || 30), place: '', city: '', state: '', floors: '', area: '', areaUnit: 'Sq.ft', terms: readTerms(company.default_terms).join('\n'), notes: '' };
+  const customers = contacts.map(({ id: value, name, phone }) => ({ id: value, name, phone }));
+  if (row?.customers && !customers.some((one) => one.id === form.customerId)) customers.push({ id: form.customerId, name: row.customers.name, phone: phoneOf(row.customers.mobile) });
+  return { id: id ?? newId(), form, customers, types, row };
+}
+export type QuotationData = Awaited<ReturnType<typeof getQuotationForm>>;
+
+const lines = (typed: string) => typed.split('\n').map((one) => one.trim()).filter(Boolean);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+// The server writes these details to the customer too, so an empty one would remove what is saved there
+async function customerOf(customerId: string, row: SavedRow | undefined, unchanged: boolean) {
+  if (row && unchanged) return { customerPartyId: row.party_id, customer: row.customers ?? { name: '' } };
+  const { name, phone, email, address, city, state, pin } = await getPerson(customerId);
+  if (!phone) throw new ApiError(text.personForm.phoneFirst(name), 400);
+  return { customerPartyId: customerId, customer: { name, mobile: phone, email: email || null, address: address || null, city: city || null, state: state || null, pincode: pin || null } };
+}
+
+// POST /api/quotations, which saves the whole quotation. The server works out the totals and gives the number.
+// It says no when someone else changed it after this form was opened.
+export async function saveQuotation(form: QuotationForm, { id, form: before, types, row }: QuotationData, draft: boolean) {
+  const days = Math.round((Date.parse(form.validUntil) - Date.parse(form.date)) / 86_400_000);
+  const dates = !!row && form.date === before.date && form.validUntil === before.validUntil;
+  const quotation = {
+    id,
+    ...(await customerOf(form.customerId, row, form.customerId === before.customerId)),
+    quotationDate: form.date,
+    validUntil: form.validUntil,
+    validity: dates ? row.validity : `${days} Days`,
+    projectTypeId: form.typeId || null,
+    areaUnitId: row && form.areaUnit === before.areaUnit ? row.area_unit_id : null,
+    project: {
+      name: form.project.trim(),
+      projectType: row && form.typeId === before.typeId ? row.project_type : (types.find((one) => one.id === form.typeId)?.name ?? ''),
+      address: form.place.trim(),
+      city: form.city.trim(),
+      state: form.state,
+      floors: form.floors,
+      builtupArea: form.area,
+      builtupAreaUnit: form.area ? form.areaUnit : (row?.area_unit ?? ''),
     },
-  });
+    boqSections: form.sections.map((section, at) => ({
+      ...section,
+      displayOrder: at,
+      items: form.items.filter((one) => one.section === at).map(({ name, section: _, note, ...one }, i) => ({ ...one, description: name, rowType: note ? 'note' : 'item', displayOrder: i })),
+    })),
+    additionalCharges: form.charges.map((one) => ({ id: one.id, description: one.name.trim(), amount: one.amount ?? 0 })),
+    discount: { type: form.discountType, value: form.discountType === 'None' ? 0 : (form.discount ?? 0) },
+    taxRateId: form.taxRateId,
+    tax: { applicable: form.taxOn, name: form.taxName.trim(), rate: form.taxRate },
+    paymentSchedule: form.parts.filter((one) => one.id || one.percent > 0).map(({ percent, ...one }, i) => ({ ...one, name: one.name.trim(), percentage: percent, displayOrder: i })),
+    terms: row && form.terms === before.terms ? inOrder(row.document_terms).map((one, i) => ({ id: one.id, text: one.description, displayOrder: i })) : lines(form.terms).map((one, i) => ({ text: one, displayOrder: i })),
+    customerNotes: form.notes.trim(),
+    // Made on the website and not shown in the form
+    specifications: inOrder(row?.document_specifications ?? []).map((one, i) => ({ id: one.id, title: one.specification_type, description: one.description, displayOrder: i })),
+    inclusions: words(row?.document_inclusions ?? null),
+    exclusions: words(row?.document_exclusions ?? null),
+    questionnaire: row?.questionnaire ?? null,
+    internalNotes: row?.internal_notes ?? '',
+  };
+  const send = (status: string, expectedVersion?: number) => post<{ version: number }>('/quotations', { quotation: { ...quotation, status }, expectedVersion });
+  if (draft) await send('DRAFT', row?.version);
+  else if (row?.status === 'Generated' || row?.status === 'Sent') await send(row.status.toUpperCase(), row.version);
+  // One that the customer refused has to be a draft again before it can be sent again
+  else if (row?.status === 'Rejected' || row?.status === 'Expired') await send('GENERATED', (await send('DRAFT', row.version)).version);
+  else await send('GENERATED', row?.version);
   return id;
 }
 
+export const isChanged = (form: QuotationForm, { form: before }: QuotationData) => !same(form, before);
+
 // POST /api/quotations/{id}/status
-export const acceptQuotation = (id: string) => post<void>(`/quotations/${id}/status`, { status: 'Accepted' });
+// A note is needed for a no, and for a yes after the valid date.
+export const answerQuotation = (id: string, status: 'Accepted' | 'Rejected', note = '') => post<void>(`/quotations/${id}/status`, { status, note });
+
+// DELETE /api/quotations/{id}. The API says no when a project was made from it.
+export const removeQuotation = (id: string) => remove(`/quotations/${id}`);
