@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { getGivenBy, type InProject } from '@/api/investors';
 import { type Due, getToPay } from '@/api/money';
 import { getCustomerIds, getPerson, type PersonType, removePerson } from '@/api/people';
 import { getProjects, type Project } from '@/api/projects';
@@ -30,7 +31,7 @@ async function getAll(id: string, type: PersonType) {
     type === 'customer' ? Promise.all([getCustomerIds(id), getProjects()]).then(([ids, all]) => all.filter((one) => ids.includes(one.customerId))) : [],
     type === 'supplier' ? getToPay().then((all) => all.filter((one) => one.contactId === id)) : [],
   ]);
-  return { person, projects, bills };
+  return { person, projects, bills, given: type === 'investor' ? await getGivenBy(id, person.email) : [] };
 }
 
 // One customer, supplier or investor, with their projects or bills
@@ -38,7 +39,7 @@ export default function PersonPage() {
   const { id, type = 'customer' } = useLocalSearchParams<{ id: string; type?: PersonType }>();
   const { data, failed, load, pull } = useLoad(useCallback(() => getAll(id, type), [id, type]));
   if (!data || failed) return <Loading failed={failed} retry={load} />;
-  const { person, projects, bills } = data;
+  const { person, projects, bills, given } = data;
   const facts = ([[words.phone, person.phone], [words.email, person.email], [words.address, [person.address, person.city, person.state, person.pin].filter(Boolean).join(', ')], [text.personForm.contactName, person.contactName], [text.personForm.notes, person.notes], [words.gst, person.gst]] as [string, string][]).filter(([, value]) => value);
 
   const menu = (
@@ -90,6 +91,7 @@ export default function PersonPage() {
       {type === 'customer' && <List rows={[{ key: 'statement', title: text.statement.title, note: text.statement.note, icon: FileTextIcon, onPress: () => router.push(`/statement?person=${id}`) }]} />}
       {type === 'customer' && <Projects projects={projects} />}
       {type === 'supplier' && <Bills bills={bills} />}
+      {type === 'investor' && <Money given={given} />}
     </Screen>
   );
 }
@@ -121,6 +123,16 @@ const Bills = ({ bills }: { bills: Due[] }) => (
       />
     ) : (
       <Nothing title={words.noBills} />
+    )}
+  </Section>
+);
+
+const Money = ({ given }: { given: InProject[] }) => (
+  <Section title={text.investors.projects}>
+    {given.length ? (
+      <List rows={given.map((one) => ({ key: one.projectId, title: one.project, right: <Text size="strong">{rupees(one.amount)}</Text>, onPress: () => router.push(`/project-investors?project=${one.projectId}&name=${encodeURIComponent(one.project)}`) }))} />
+    ) : (
+      <Nothing title={text.investors.nothing} />
     )}
   </Section>
 );

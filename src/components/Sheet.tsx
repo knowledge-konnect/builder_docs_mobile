@@ -29,6 +29,6 @@ export function Sheet({ title, open, close, children }: PropsWithChildren<{ titl
 
 const styles = StyleSheet.create({
   shade: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15, 23, 42, 0.55)' },
-  sheet: { width: '100%', maxWidth, alignSelf: 'center', paddingHorizontal: space.l, paddingVertical: space.m, backgroundColor: colors.card, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l },
+  sheet: { width: '100%', maxWidth, flexShrink: 1, alignSelf: 'center', paddingHorizontal: space.l, paddingVertical: space.m, backgroundColor: colors.card, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l },
   top: { flexDirection: 'row', alignItems: 'center' },
 });

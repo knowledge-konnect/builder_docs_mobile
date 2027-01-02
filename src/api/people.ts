@@ -4,7 +4,7 @@ import { text } from '@/en';
 
 export type Person = { id: string; name: string; place: string; phone: string };
 
-type Row = { id: string; name: string; mobile: string | null; city: string | null; party_id?: string | null; is_customer?: boolean };
+type Row = { id: string; name: string; mobile: string | null; email?: string | null; city: string | null; party_id?: string | null; is_customer?: boolean };
 
 // 10 digits, from any way it was typed: +91 90000 00001
 export const phoneOf = (mobile?: string | null) => (mobile ?? '').replace(/\D/g, '').slice(-10);
@@ -18,6 +18,11 @@ const getContacts = async (type: PersonType) => (await get<{ parties: Row[] }>(`
 export const getCustomers = () => getContacts('customer');
 export const getSuppliers = () => getContacts('supplier');
 export const getInvestors = () => getContacts('investor');
+
+// With the email, for an invitation to the website
+export type Contact = Person & { email: string };
+export const getContactsWithEmail = async (type: PersonType) => (await get<{ parties: Row[] }>(`/parties?type=${type}&activeOnly=true`)).parties.map((row): Contact => ({ ...toPerson(row), email: row.email ?? '' })).sort(byName);
+export const saveEmail = (id: string, email: string) => put<void>(`/parties/${id}`, { email });
 
 // Every contact, for the customer and the landowner of a project
 export const getAllContacts = async () => (await get<{ parties: Row[] }>('/parties?activeOnly=true')).parties.map((row) => ({ ...toPerson(row), customer: !!row.is_customer })).sort(byName);

@@ -14,6 +14,7 @@ export async function getTeam(): Promise<Member[]> {
 const path = async (rest = '') => `/company/${(await getCompany()).id}/users${rest}`;
 
 // They choose their own password at the first login
-export const addStaff = async (person: { fullName: string; email: string; password: string }) => post<void>(await path(), { ...person, role: 'staff' });
+export const addMember = async (person: { fullName: string; email: string; password: string; role: 'admin' | 'staff' }) => post<void>(await path(), person);
+export const setRole = async (userId: string, role: 'admin' | 'staff') => put<void>(await path(`/${userId}`), { role });
 export const setPassword = async (userId: string, password: string) => post<void>(await path(`/${userId}/password`), { password });
 export const setActive = async (userId: string, isActive: boolean) => put<void>(await path(`/${userId}`), { isActive });

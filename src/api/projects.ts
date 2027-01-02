@@ -1,6 +1,7 @@
 import { get, post, put } from '@/api/client';
 import { getCompany } from '@/api/company';
 import { getAllContacts, getBillingCustomers, getBillingId, type Person } from '@/api/people';
+import { type BusinessModel, businessModels } from '@/businessModels';
 import { changes } from '@/changes';
 import { text } from '@/en';
 import { getSaved } from '@/saved';
@@ -8,7 +9,7 @@ import { getSaved } from '@/saved';
 export type Stage = { id: string; name: string; state: 'done' | 'now' | 'next' | 'hold' | 'skip' };
 export type ProjectStatus = 'in_progress' | 'planned' | 'on_hold' | 'completed';
 export type Work = { id: string; name: string; place: string; status: ProjectStatus; percent: number; stages: Stage[] };
-export type Project = Work & { customer: string; customerId: string; contract: number; received: number; spent: number; toCollect: number };
+export type Project = Work & { customer: string; customerId: string; contract: number; received: number; spent: number; toCollect: number; budget?: number; model?: BusinessModel | null };
 
 type StageRow = { id: string; name: string; status: StageStatus };
 export type StageStatus = 'pending' | 'in_progress' | 'completed' | 'on_hold' | 'skipped';
@@ -21,6 +22,8 @@ type ProjectRow = {
   progress_percent: number | null;
   customer_id: string | null;
   customers: { name: string; city: string | null } | null;
+  budget_amount: number | null;
+  business_model: BusinessModel | null;
 };
 type Dashboard = { dashboard: { projectSummaries: { projectId: string; collected: number; expenses: number; netOutstanding: number }[] } };
 
@@ -64,6 +67,8 @@ export async function getProjects(): Promise<Project[]> {
         received: total?.collected ?? 0,
         spent: total?.expenses ?? 0,
         toCollect: total?.netOutstanding ?? 0,
+        budget: Number(one.budget_amount ?? 0),
+        model: one.business_model,
       };
     });
 }
@@ -95,9 +100,8 @@ type Type = { id: string; name: string };
 // GET /api/masters/projectTypes: house, villa, apartment. The work stages come from the type.
 export const getTypes = async () => (await get<{ items: Type[] }>('/masters/projectTypes')).items.map(({ id, name }) => ({ id, name }));
 
-// The website's business types, in its order. A company uses one or more of them.
-export const businessModels = ['contract_construction', 'property_development', 'civil_works_contract', 'material_supply'] as const;
-export type BusinessModel = (typeof businessModels)[number];
+// The business types of the company's projects. These cannot be switched off.
+export const getUsedModels = async () => [...new Set((await get<{ projects: ProjectRow[] }>('/projects')).projects.flatMap((one) => one.business_model ?? []))];
 
 // What the website's project form asks. customerId is a contact, or a customer of a project that is no contact.
 export type ProjectForm = {
@@ -129,12 +133,10 @@ type FullRow = ProjectRow & {
   updated_at: string;
   source_document_id: string | null;
   project_type_id: string | null;
-  business_model: BusinessModel | null;
   development_arrangement: ProjectForm['arrangement'] | null;
   description: string | null;
   start_date: string | null;
   expected_end_date: string | null;
-  budget_amount: number | null;
   projected_sales_value: number | null;
   land_cost: number | null;
   total_project_flats: number | null;
