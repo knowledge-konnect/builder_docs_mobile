@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { addExtra } from '@/api/extra';
 import { AmountInput } from '@/components/AmountInput';
-import { Field } from '@/components/Field';
+import { Field, type FieldRef } from '@/components/Field';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
@@ -20,6 +20,7 @@ export default function NewExtra() {
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState<number | null>(null);
   const [description, setDescription] = useState('');
+  const amountField = useRef<FieldRef>(null);
   const saving = useSave();
   const save = () =>
     saving.run(
@@ -30,10 +31,10 @@ export default function NewExtra() {
       },
     );
   return (
-    <Screen header={<TopBar title={words.add} />} footer={<SaveFooter saving={saving} title={words.save} missing={!title.trim() ? words.needTitle : !amount && words.needAmount} onPress={save} />}>
+    <Screen header={<TopBar title={words.add} />} footer={<SaveFooter saving={saving} title={words.save} missing={!title.trim() ? words.needTitle : !amount && words.needAmount} onMissing={title.trim() && !amount ? () => amountField.current?.focus() : undefined} onPress={save} />}>
       <LeaveGuard when={(title !== '' || amount !== null) && !saving.busy} />
       <Field label={words.what} placeholder={words.whatExample} value={title} onChangeText={setTitle} maxLength={150} />
-      <AmountInput label={words.price} value={amount} onChange={setAmount} />
+      <AmountInput ref={amountField} label={words.price} value={amount} onChange={setAmount} />
       <Field label={text.noteOptional} value={description} onChangeText={setDescription} maxLength={1000} />
       <Text size="small" color={colors.muted}>
         {words.noChange}

@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { addMoney, cancelMoney, changeMoney, getMoneyForm, type MoneyData, type MoneyForm } from '@/api/investors';
 import { AmountInput } from '@/components/AmountInput';
 import { DayField, paidDays } from '@/components/DayField';
-import { Field } from '@/components/Field';
+import { Field, type FieldRef } from '@/components/Field';
 import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
@@ -35,6 +35,7 @@ function Form({ projectId, data, id }: { projectId: string; data: MoneyData; id?
   const [before] = useState(data.form);
   const [typed, setForm] = useState(data.form);
   const added = useAdded(data.others.map((one) => one.id));
+  const amountField = useRef<FieldRef>(null);
   const saving = useSave();
   const form: MoneyForm = { ...typed, investor: added.added ? `contact-${added.added}` : typed.investor };
   const set = (change: Partial<MoneyForm>) => setForm({ ...form, ...change });
@@ -50,9 +51,9 @@ function Form({ projectId, data, id }: { projectId: string; data: MoneyData; id?
     );
   const menu = id && <Menu items={[{ title: words.cancel, icon: ProhibitIcon, ask: { title: words.cancel, note: words.cancelNote, button: words.cancel, reason: true, run: (reason) => cancelMoney(id, reason), done: () => done(words.cancelled) } }]} />;
   return (
-    <Screen header={<TopBar title={id ? words.edit : words.add} note={id ? data.investors.find((one) => one.id === form.investor)?.name : undefined} right={menu} />} footer={<SaveFooter saving={saving} title={words.save} missing={!form.amount ? text.needAmount : !form.investor && words.needWho} onPress={save} />}>
+    <Screen header={<TopBar title={id ? words.edit : words.add} note={id ? data.investors.find((one) => one.id === form.investor)?.name : undefined} right={menu} />} footer={<SaveFooter saving={saving} title={words.save} missing={!form.amount ? text.needAmount : !form.investor && words.needWho} onMissing={!form.amount ? () => amountField.current?.focus() : undefined} onPress={save} />}>
       <LeaveGuard when={changed && !saving.busy} />
-      <AmountInput label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
+      <AmountInput ref={amountField} label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
       <Group>
         {!id && (
           <Select

@@ -33,8 +33,8 @@ export default function Documents() {
   if (!data || failed) return <Loading failed={failed} retry={load} title={words.title} look="list" />;
 
   const pick = async () => {
-    const picked = await pickFile().catch(() => showToast(text.cannotOpen));
-    if (picked && picked.size > maxFile) showToast(words.tooLarge);
+    const picked = await pickFile().catch(() => showToast(text.cannotOpen, true));
+    if (picked && picked.size > maxFile) showToast(words.tooLarge, true);
     else if (picked) setFile(picked);
   };
   const changed = (toast: string) => {
@@ -99,7 +99,7 @@ function Actions({ one, changed }: { one: Document; changed: (toast: string) => 
           {problem}
         </Text>
       )}
-      {one.url !== '' && <Button title={words.open} icon={FileTextIcon} onPress={() => Linking.openURL(one.url).catch(() => showToast(text.cannotOpen))} />}
+      {one.url !== '' && <Button title={words.open} icon={FileTextIcon} onPress={() => Linking.openURL(one.url).catch(() => showToast(text.cannotOpen, true))} />}
       <Button
         title={one.shared ? text.hide : text.show}
         kind="outline"

@@ -14,7 +14,7 @@ export default function MyUpdates() {
   const retry = (id: string) =>
     sendAgain(id).then(
       () => (showToast(text.photo.sent), load()),
-      () => showToast(text.photo.failed),
+      () => showToast(text.photo.failed, true),
     );
   return (
     <Screen inTabs pull={pull} header={<TopBar tab title={text.tabs.updates} />}>

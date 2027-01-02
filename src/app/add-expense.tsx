@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { changeExpense, type ExpenseForm, type ExpenseType, getExpense, getExpenseTypes, saveExpense } from '@/api/expenses';
 import { getSuppliers, type Person } from '@/api/people';
 import { getProjects, type Project } from '@/api/projects';
 import { AmountInput } from '@/components/AmountInput';
 import { Choices } from '@/components/Choices';
 import { DayField, paidDays } from '@/components/DayField';
-import { Field } from '@/components/Field';
+import { Field, type FieldRef } from '@/components/Field';
 import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
@@ -45,6 +45,7 @@ function Form({ projects, suppliers, types, first, id, supplierName }: Props) {
   const newProject = useAdded(projects.map((one) => one.id));
   const form = { ...typed, supplierId: newSupplier.added ?? typed.supplierId, projectId: newProject.added ?? typed.projectId };
   const set = (change: Partial<ExpenseForm>) => setForm({ ...form, ...change });
+  const amountField = useRef<FieldRef>(null);
   const saving = useSave();
 
   const wrongDue = form.bill && form.dueOn !== '' && form.dueOn < form.date;
@@ -63,9 +64,9 @@ function Form({ projects, suppliers, types, first, id, supplierName }: Props) {
     );
 
   return (
-    <Screen header={<TopBar title={id ? words.edit : words.title} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onPress={save} />}>
+    <Screen header={<TopBar title={id ? words.edit : words.title} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onMissing={missing === text.needAmount ? () => amountField.current?.focus() : undefined} onPress={save} />}>
       <LeaveGuard when={JSON.stringify({ ...form, projectId: '' }) !== JSON.stringify({ ...before, projectId: '' }) && !saving.busy} />
-      <AmountInput label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
+      <AmountInput ref={amountField} label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
       <Group>
         {names.length <= 6 ? (
           <Choices label={words.type} options={names.map((name) => ({ value: name, title: name === 'Miscellaneous' ? text.paidBy.other : name }))} value={form.type} onChange={(type) => set({ type })} />

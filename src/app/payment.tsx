@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { changePayment, getPayers, getReceipt, type Payer, payerOption, type PaymentForm, savePayment } from '@/api/money';
 import { AmountInput } from '@/components/AmountInput';
 import { DayField, paidDays } from '@/components/DayField';
-import { Field } from '@/components/Field';
+import { Field, type FieldRef } from '@/components/Field';
 import { FullAmount } from '@/components/FullAmount';
 import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
@@ -42,6 +42,7 @@ function Form({ payers, first, id }: { payers: Payer[]; first: PaymentForm; id?:
   const newCustomer = useAdded(payers.flatMap((one) => one.contactId ?? []));
   const form = { ...typed, payerId: payers.find((one) => newCustomer.added && one.contactId === newCustomer.added)?.id ?? typed.payerId };
   const set = (change: Partial<PaymentForm>) => setForm({ ...form, ...change });
+  const amountField = useRef<FieldRef>(null);
   const saving = useSave();
   const payer = payers.find((one) => one.id === form.payerId);
   const save = () => {
@@ -57,9 +58,9 @@ function Form({ payers, first, id }: { payers: Payer[]; first: PaymentForm; id?:
   };
 
   return (
-    <Screen header={<TopBar title={id ? words.edit : words.title} />} footer={<SaveFooter saving={saving} title={words.save} missing={!form.amount ? text.needAmount : !id && !payer && words.needFrom} onPress={save} />}>
+    <Screen header={<TopBar title={id ? words.edit : words.title} />} footer={<SaveFooter saving={saving} title={words.save} missing={!form.amount ? text.needAmount : !id && !payer && words.needFrom} onMissing={!form.amount ? () => amountField.current?.focus() : undefined} onPress={save} />}>
       <LeaveGuard when={JSON.stringify({ ...form, payerId: '' }) !== JSON.stringify({ ...before, payerId: '' }) && !saving.busy} />
-      <AmountInput label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
+      <AmountInput ref={amountField} label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
       {!id && payer && <FullAmount title={payer.name} note={payer.amount ? words.toCollect(rupees(payer.amount)) : words.nothingToCollect} onPress={payer.amount ? () => set({ amount: payer.amount }) : undefined} />}
       <Group>
         <Select

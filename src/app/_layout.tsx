@@ -37,7 +37,7 @@ export default function RootLayout() {
     () =>
       onLoggedOut(() => {
         openApp('/login');
-        showToast(text.login.again);
+        showToast(text.login.again, true);
       }),
     [],
   );

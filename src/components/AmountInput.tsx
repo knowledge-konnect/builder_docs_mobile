@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { type Ref, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
+import type { FieldRef } from '@/components/Field';
 import { inGroup, useInGroup } from '@/components/Group';
 import { Text } from '@/components/Text';
 import { colors, fonts, radius, space } from '@/theme';
 
-type Props = { label: string; value: number | null; onChange: (value: number | null) => void; autoFocus?: boolean };
+type Props = { label: string; value: number | null; onChange: (value: number | null) => void; autoFocus?: boolean; ref?: Ref<FieldRef> };
 
 const grouped = (rupees: string) => Number(rupees).toLocaleString('en-IN');
 
@@ -19,7 +20,7 @@ const amountOf = ([rupees, paise]: ReturnType<typeof partsOf>) => (rupees ? Numb
 const shown = (value: number | null) => (value === null ? '' : value.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }));
 
 // Rupee box: shows 1,63,000 or 1,63,000.50. Empty gives null, not zero.
-export function AmountInput({ label, value, onChange, autoFocus }: Props) {
+export function AmountInput({ label, value, onChange, autoFocus, ref }: Props) {
   const [focused, setFocused] = useState(false);
   const [typed, setTyped] = useState('');
   const joined = useInGroup();
@@ -38,6 +39,7 @@ export function AmountInput({ label, value, onChange, autoFocus }: Props) {
           ₹
         </Text>
         <TextInput
+          ref={ref}
           accessibilityLabel={label}
           maxFontSizeMultiplier={1.15}
           value={words}

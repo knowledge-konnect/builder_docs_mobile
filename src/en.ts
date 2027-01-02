@@ -841,7 +841,7 @@ export const text = {
     total: 'Total',
     advanceOff: (amount: string) => `After taking off ${amount} paid in advance`,
     hasAdvance: (amount: string) => `Has paid ${amount} in advance for other work`,
-    received: 'Received',
+    add: 'Add payment',
     payNow: 'Pay',
     whatsapp: 'WhatsApp',
     nothingToCollect: 'No money to collect',

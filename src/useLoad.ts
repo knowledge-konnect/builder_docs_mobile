@@ -47,7 +47,7 @@ export function useLoad<T>(get: () => Promise<T>, name?: string, keep = true, fi
         (error) => {
           if (mine !== last.current) return;
           // Something is on the screen already, so keep it
-          if (shown.current && shown.current.at !== partly) showToast(`${text.notRefreshed} ${text.problem[problemOf(error)]}`);
+          if (shown.current && shown.current.at !== partly) showToast(`${text.notRefreshed} ${text.problem[problemOf(error)]}`, true);
           else setFailed(problemOf(error));
         },
       )
