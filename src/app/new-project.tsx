@@ -16,6 +16,7 @@ import { Section } from '@/components/Section';
 import { Select } from '@/components/Select';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
+import { type Draft, useKeepDraft, WithDraft } from '@/drafts';
 import { text } from '@/en';
 import { rupees, shortDay } from '@/format';
 import { FileTextIcon } from '@/icons';
@@ -34,7 +35,11 @@ export default function NewProject() {
   const { edit, quotation, customer, flats, then } = useLocalSearchParams<Start & { edit?: string }>();
   const { data, failed, load } = useLoad(useCallback(() => getProjectForm(edit), [edit]));
   if (!data || failed) return <Loading failed={failed} retry={load} title={edit ? words.edit : words.title} />;
-  return <Form data={data} start={{ quotation, customer, flats, then }} />;
+  return (
+    <WithDraft<ProjectForm> name={`project ${edit ?? 'new'}`} stamp={edit && JSON.stringify(data.form)} about={(form) => form.name}>
+      {(draft) => <Form data={data} start={{ quotation, customer, flats, then }} draft={draft} />}
+    </WithDraft>
+  );
 }
 
 const digits = (typed: string) => typed.replace(/\D/g, '').slice(0, 5);
@@ -47,7 +52,7 @@ function profitOf({ model, arrangement, amount, budget, sales, land }: ProjectFo
   return sales - budget - (arrangement === 'self' ? (land ?? 0) : 0);
 }
 
-function Form({ data, start }: { data: ProjectFormData; start: Start }) {
+function Form({ data, start, draft }: { data: ProjectFormData; start: Start; draft: Draft<ProjectForm> }) {
   // What was there when the form opened. The lists can load again, after a name is added.
   const [opened] = useState(data);
   const { types, models, customers, people, accepted } = data;
@@ -59,13 +64,15 @@ function Form({ data, start }: { data: ProjectFormData; start: Start }) {
     return { ...form, quotationId: id, customerId: one.customerId || form.customerId, name: one.name || form.name, place: one.place || form.place, typeId: one.typeId || form.typeId, amount: one.amount || form.amount };
   };
   const [first] = useState(() => fill({ ...opened.form, customerId: start.customer ?? opened.form.customerId, model: start.flats && models.includes('property_development') ? 'property_development' : opened.form.model }, start.quotation ?? opened.form.quotationId));
-  const [typed, setForm] = useState(first);
+  const [typed, setForm] = useState(draft.start ?? first);
   const newCustomer = useAdded(customers.map((one) => one.id));
   const newLandowner = useAdded(people.map((one) => one.id));
   const saving = useSave();
 
   const form: ProjectForm = { ...typed, customerId: newCustomer.added ?? typed.customerId, landownerId: newLandowner.added ?? typed.landownerId };
   const set = (change: Partial<ProjectForm>) => setForm({ ...form, ...change });
+  const changed = JSON.stringify(form) !== JSON.stringify(first);
+  const clearDraft = useKeepDraft(draft, form, changed);
   const field = (name: 'name' | 'place' | 'notes' | 'jdaNumber' | 'jdaLink') => ({ label: words[name], value: form[name], onChangeText: (value: string) => set({ [name]: value }) });
   const addName = (type: 'customer' | 'landowner', watch: () => void) => (name: string) => {
     setForm(form);
@@ -100,6 +107,7 @@ function Form({ data, start }: { data: ProjectFormData; start: Start }) {
     saving.run(
       () => saveProject(form, opened),
       (id) => {
+        clearDraft();
         showToast(text.saved);
         tellAdded(id);
         if (isNew && !start.then) router.replace(`/project/${id}`);
@@ -114,7 +122,7 @@ function Form({ data, start }: { data: ProjectFormData; start: Start }) {
 
   return (
     <Screen header={<TopBar title={isNew ? words.title : words.edit} note={isNew ? undefined : opened.form.name} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onPress={save} />}>
-      <LeaveGuard when={JSON.stringify(form) !== JSON.stringify(first) && !saving.busy} />
+      <LeaveGuard when={changed && !saving.busy} left={clearDraft} />
       {isNew && !form.quotationId && fits.length > 0 && (
         <List rows={fits.slice(0, 3).map((one) => ({ key: one.id, icon: FileTextIcon, title: words.accepted(one.customer, one.number, rupees(one.amount)), note: words.useIt, noteColor: colors.primaryText, onPress: () => setForm(fill(form, one.id)) }))} />
       )}
@@ -124,6 +132,7 @@ function Form({ data, start }: { data: ProjectFormData; start: Start }) {
         {(!develops || form.customerId !== '') && (
           <Select
             label={words.customer}
+            recent="customer"
             placeholder={words.noCustomer}
             add={{ title: words.addCustomer, onPress: addName('customer', newCustomer.watch) }}
             options={[{ value: '', title: words.noCustomer }, ...customers.map((one) => ({ value: one.id, title: one.name, note: one.phone }))]}

@@ -199,11 +199,11 @@ function renew() {
   return renewing;
 }
 
-async function forget() {
+async function forget(keepDrafts = false) {
   session = undefined;
   newOwner = undefined;
   accessToken = '';
-  clearSaved();
+  clearSaved(keepDrafts);
   loading.clear();
   recent.clear();
   await deleteToken();
@@ -216,7 +216,7 @@ async function loggedIn<T>(send: () => Promise<Answer>): Promise<T> {
   if (answer && answer.status !== 401) return read(answer);
   // Another call may have renewed it already
   if (accessToken !== used || (await renew())) return read(await send());
-  await forget();
+  await forget(true);
   loggedOut();
   throw new ApiError('', 401);
 }
@@ -260,17 +260,22 @@ const changing = <T>(send: () => Promise<T>) =>
     recent.clear();
   });
 
-let unanswered: { save: string; key: string } | undefined;
+type Unanswered = { save: string; key: string; at: number };
+const day = 86_400_000; // as long as the API knows a key
 
-// Saves money. The key lets the API save it only once, also when it is sent again after a lost answer.
+// Saves money. The key lets the API save it only once, also when it is sent again after a lost answer,
+// or after the phone closed the app. With an answer the key is used up, so the same amount can be saved twice on purpose.
 export async function saveMoney<T>(path: string, body: unknown): Promise<T> {
   const same = path + JSON.stringify(body);
-  const key = unanswered?.save === same ? unanswered.key : newId();
-  unanswered = { save: same, key };
+  const before = getSaved<Unanswered>('unanswered');
+  const key = before?.save === same && Date.now() - before.at < day ? before.key : newId();
+  save('unanswered', { save: same, key, at: Date.now() } satisfies Unanswered);
   try {
-    return await changing(() => loggedIn<T>(() => sendPatiently(path, { method: 'POST', body, headers: { 'Idempotency-Key': key } })));
+    const answer = await changing(() => loggedIn<T>(() => sendPatiently(path, { method: 'POST', body, headers: { 'Idempotency-Key': key } })));
+    save('unanswered', undefined);
+    return answer;
   } catch (error) {
-    if (error instanceof ApiError) unanswered = undefined; // the API said no, so nothing was saved
+    if (error instanceof ApiError) save('unanswered', undefined); // the API said no, so nothing was saved
     throw error;
   }
 }

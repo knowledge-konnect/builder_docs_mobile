@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { getToPay, type PaidBy, paySupplier } from '@/api/money';
 import { AmountInput } from '@/components/AmountInput';
-import type { FieldRef } from '@/components/Field';
+import { Field, type FieldRef } from '@/components/Field';
 import { DayPicker } from '@/components/DayPicker';
 import { FullAmount } from '@/components/FullAmount';
 import { LeaveGuard } from '@/components/LeaveGuard';
@@ -28,6 +28,7 @@ export default function PaySupplier() {
   const [chosen, setChosen] = useState(asked);
   const [amount, setAmount] = useState<number | null>(null);
   const [paidBy, setPaidBy] = useState<PaidBy>('upi');
+  const [cheque, setCheque] = useState('');
   const [date, setDate] = useState(today());
   const amountField = useRef<FieldRef>(null);
   const saving = useSave();
@@ -48,7 +49,7 @@ export default function PaySupplier() {
     showToast(text.saved);
     router.back();
   };
-  const save = () => amount && saving.run(() => paySupplier({ billId: bill.id, amount, paidBy, date }), close);
+  const save = () => amount && saving.run(() => paySupplier({ billId: bill.id, amount, paidBy, date, reference: paidBy === 'cheque' ? cheque.trim() : '' }), close);
 
   return (
     <Screen header={header} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onMissing={!amount ? () => amountField.current?.focus() : undefined} onPress={save} />}>
@@ -65,6 +66,7 @@ export default function PaySupplier() {
       <FullAmount title={`${words.toPay} ${rupees(bill.amount)}`} note={dueWords(bill.dueOn).words} onPress={() => setAmount(bill.amount)} />
       <AmountInput ref={amountField} label={text.amount} value={amount} onChange={setAmount} />
       <PaidByChoices label={words.how} value={paidBy} onChange={setPaidBy} />
+      {paidBy === 'cheque' && <Field label={text.chequeNumber} value={cheque} onChangeText={setCheque} keyboardType="number-pad" maxLength={100} />}
       <DayPicker label={text.date} value={date} onChange={setDate} />
     </Screen>
   );

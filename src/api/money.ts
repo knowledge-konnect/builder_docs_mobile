@@ -186,6 +186,6 @@ export async function getReceipt(id: string): Promise<Receipt> {
   };
 }
 
-// POST /api/project-expense-payments. The API refuses more than the bill.
-export const paySupplier = ({ billId, amount, paidBy, date }: { billId: string; amount: number; paidBy: PaidBy; date: string }) =>
-  saveMoney<void>('/project-expense-payments', { payment: { projectExpenseId: billId, amount, paymentMethod: paidBy, paymentDate: date } });
+// POST /api/project-expense-payments. The API refuses more than the bill. reference is the cheque number.
+export const paySupplier = ({ billId, amount, paidBy, date, reference }: { billId: string; amount: number; paidBy: PaidBy; date: string; reference: string }) =>
+  saveMoney<void>('/project-expense-payments', { payment: { projectExpenseId: billId, amount, paymentMethod: paidBy, paymentDate: date, ...(reference && { referenceNumber: reference }) } });

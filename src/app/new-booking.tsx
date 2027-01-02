@@ -6,7 +6,7 @@ import { AmountInput } from '@/components/AmountInput';
 import { Button } from '@/components/Button';
 import { Choices } from '@/components/Choices';
 import { DayField, paidDays } from '@/components/DayField';
-import { Field } from '@/components/Field';
+import { Field, type FieldRef } from '@/components/Field';
 import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { List } from '@/components/List';
@@ -21,6 +21,7 @@ import { Text } from '@/components/Text';
 import { Totals } from '@/components/Totals';
 import { TopBar } from '@/components/TopBar';
 import { addDays, today } from '@/dates';
+import { type Draft, useKeepDraft, WithDraft } from '@/drafts';
 import { text } from '@/en';
 import { dayWithYear, rupees } from '@/format';
 import { PlusIcon } from '@/icons';
@@ -40,14 +41,19 @@ export default function NewBooking() {
   const { data, failed, load } = useLoad(useCallback(() => getBookingForm(edit, project, flat), [edit, project, flat]));
   const title = edit ? words.edit : words.add;
   if (!data || failed) return <Loading failed={failed} retry={load} title={title} />;
-  return <Form data={data} title={title} />;
+  return (
+    <WithDraft<BookingForm> name={`booking ${edit ?? 'new'}`} stamp={edit && JSON.stringify(data.form)} about={({ buyerId, projectId }) => [data.buyers.find((one) => one.id === buyerId)?.name, data.projects.find((one) => one.id === projectId)?.name].filter(Boolean).join(', ')}>
+      {(draft) => <Form data={data} title={title} draft={draft} />}
+    </WithDraft>
+  );
 }
 
-function Form({ data, title }: { data: BookingData; title: string }) {
+function Form({ data, title, draft }: { draft: Draft<BookingForm>; data: BookingData; title: string }) {
   const [opened] = useState(data);
   const { form: before, saved } = opened;
   const { projects } = data; // it can load again, after a project is added
-  const [typed, setForm] = useState(before);
+  const { start } = draft;
+  const [typed, setForm] = useState(start ?? before);
   const [flats, setFlats] = useState(opened.flats);
   const addingFlats = useRef(false);
   const newProject = useAdded(projects.map((one) => one.id));
@@ -58,6 +64,10 @@ function Form({ data, title }: { data: BookingData; title: string }) {
   const loading = useSave();
   const form: BookingForm = { ...typed, buyerId: added.added ?? typed.buyerId };
   const set = (change: Partial<BookingForm>) => setForm({ ...form, ...change });
+
+  const changed = JSON.stringify(form) !== JSON.stringify(before);
+  const clearDraft = useKeepDraft(draft, form, changed);
+  const rateField = useRef<FieldRef>(null);
 
   const buyer = data.buyers.find((one) => one.id === form.buyerId);
   const free = flats.filter((one) => one.state !== 'booked' || one.id === before.flatId);
@@ -77,7 +87,7 @@ function Form({ data, title }: { data: BookingData; title: string }) {
   const rest = Math.round((price - planned) * 100) / 100;
   const missing = !form.projectId
     ? words.chooseProject
-    : !form.flatId
+    : !free.some((one) => one.id === form.flatId) && !loading.busy
       ? words.chooseFlat
       : !saved && !buyer
         ? words.chooseBuyer
@@ -95,6 +105,7 @@ function Form({ data, title }: { data: BookingData; title: string }) {
     (draft ? drafting : saving).run(
       () => saveBooking({ ...form, address: savedAddress || form.address }, { ...opened, projects, buyers: data.buyers }, flats, saved ? saved.state : draft ? 'Draft' : 'Confirmed'),
       ({ id, unpaid }) => {
+        clearDraft();
         showToast(unpaid ? words.unpaid : text.saved, unpaid);
         if (saved) router.back();
         else router.replace(`/booking/${id}`);
@@ -120,6 +131,10 @@ function Form({ data, title }: { data: BookingData; title: string }) {
       loading.stop();
       setFlats(found);
     }, text.loadFailed);
+  // A draft can be for another project than the form opened with
+  useEffect(() => {
+    if (start && start.projectId && start.projectId !== before.projectId) void loadFlats();
+  }, []);
   useFocusEffect(() => {
     if (!addingFlats.current) return;
     addingFlats.current = false;
@@ -140,7 +155,7 @@ function Form({ data, title }: { data: BookingData; title: string }) {
         </View>
       }
     >
-      <LeaveGuard when={JSON.stringify(form) !== JSON.stringify(before) && !saving.busy && !drafting.busy} />
+      <LeaveGuard when={changed && !saving.busy && !drafting.busy} left={clearDraft} />
       <Group>
         {!saved && (
           <Select
@@ -169,6 +184,7 @@ function Form({ data, title }: { data: BookingData; title: string }) {
         {!saved && (
           <Select
             label={words.buyer}
+            recent="customer"
             placeholder={words.chooseBuyer}
             options={data.buyers.map((one) => ({ value: one.id, title: one.name, note: one.phone }))}
             value={form.buyerId}
@@ -187,8 +203,8 @@ function Form({ data, title }: { data: BookingData; title: string }) {
           />
         )}
         {savedAddress === '' && <Field label={words.address} placeholder={words.addressExample} value={form.address} onChangeText={(address) => set({ address })} maxLength={500} />}
-        <Field label={words.area} value={form.area} onChangeText={(area) => set({ area: decimal(area) })} keyboardType="decimal-pad" maxLength={10} />
-        <Field label={words.rate} value={form.rate} onChangeText={(rate) => set({ rate: decimal(rate) })} keyboardType="decimal-pad" maxLength={10} />
+        <Field next={rateField} label={words.area} value={form.area} onChangeText={(area) => set({ area: decimal(area) })} keyboardType="decimal-pad" maxLength={10} />
+        <Field ref={rateField} label={words.rate} value={form.rate} onChangeText={(rate) => set({ rate: decimal(rate) })} keyboardType="decimal-pad" maxLength={10} />
       </Group>
       {form.projectId !== '' && !loading.busy && !loading.problem && free.length === 0 && (
         <View style={{ gap: space.s }}>

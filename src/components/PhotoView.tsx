@@ -27,7 +27,7 @@ export function PhotoView({ photo, close }: { photo?: Photo; close: () => void }
                     {photo.stage}
                   </Text>
                   <Text size="small" color={colors.onNavy} numberOfLines={1}>
-                    {[photo.project, photo.by, when(photo.at)].filter(Boolean).join(', ')}
+                    {[photo.project, photo.by, photo.at && when(photo.at)].filter(Boolean).join(', ')}
                   </Text>
                 </View>
                 <IconButton icon={XIcon} label={text.close} color={colors.white} onPress={close} />

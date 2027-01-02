@@ -25,6 +25,7 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { Totals } from '@/components/Totals';
 import { addDays } from '@/dates';
+import { type Draft, useKeepDraft, WithDraft } from '@/drafts';
 import { text } from '@/en';
 import { rupees } from '@/format';
 import { PlusIcon } from '@/icons';
@@ -46,17 +47,23 @@ export default function NewInvoice() {
   const { data, failed, load } = useLoad(useCallback(() => getInvoiceForm(edit, from), [edit, from]));
   const title = edit ? words.edit : words.add;
   if (!data || failed) return <Loading failed={failed} retry={load} title={title} />;
-  return <Form data={data} />;
+  return (
+    <WithDraft<InvoiceForm> name={`invoice ${edit ?? 'new'}`} stamp={edit && JSON.stringify(data.form)} about={({ items }) => items.map((one) => one.name || (one.rate ? rupees(one.rate) : '')).filter(Boolean).join(', ')}>
+      {(draft) => <Form data={data} draft={draft} />}
+    </WithDraft>
+  );
 }
 
-function Form({ data }: { data: InvoiceData }) {
+function Form({ data, draft }: { data: InvoiceData; draft: Draft<InvoiceForm> }) {
   const [opened] = useState(data);
   const { id, form: before, fixed, companyState, usualGst } = opened;
   const { payers } = data; // it can load again, after a customer is added
-  const [typed, setForm] = useState(before);
+  const [typed, setForm] = useState(draft.start ?? before);
   const newCustomer = useAdded(payers.flatMap((one) => one.contactId ?? []));
   const form = { ...typed, payerId: payers.find((one) => newCustomer.added && one.contactId === newCustomer.added)?.id ?? typed.payerId };
   const set = (change: Partial<InvoiceForm>) => setForm({ ...form, ...change });
+  const changed = JSON.stringify(form) !== JSON.stringify(before);
+  const clearDraft = useKeepDraft(draft, form, changed);
   const amountField = useRef<FieldRef>(null);
   const saving = useSave();
   const drafting = useSave();
@@ -78,11 +85,12 @@ function Form({ data }: { data: InvoiceData }) {
     setOpen(undefined);
   };
   const noAmount = !fixed && !items.some((one) => one.quantity * (one.rate ?? 0) > 0);
-  const missing = noAmount ? text.needAmount : !form.payerId ? words.needCustomer : wrongDue ? words.wrongDue : fixed ? false : items.length > 1 && items.some((one) => !one.name.trim()) ? words.needNames : wrongDiscount ? text.newQuotation.wrongDiscount : gst && !/^\d{2}$/.test(form.place) && words.needPlace;
+  const missing = noAmount ? text.needAmount : !payers.some((one) => one.id === form.payerId) ? words.needCustomer : wrongDue ? words.wrongDue : fixed ? false : items.length > 1 && items.some((one) => !one.name.trim()) ? words.needNames : wrongDiscount ? text.newQuotation.wrongDiscount : gst && !/^\d{2}$/.test(form.place) && words.needPlace;
   const save = (draft: boolean) =>
     (draft ? drafting : saving).run(
       () => saveInvoice(form, { ...opened, payers }, draft),
       (saved) => {
+        clearDraft();
         showToast(text.saved);
         if (id) router.back();
         else router.replace(`/invoice/${saved}`);
@@ -98,7 +106,7 @@ function Form({ data }: { data: InvoiceData }) {
         </View>
       }
     >
-      <LeaveGuard when={JSON.stringify(form) !== JSON.stringify(before) && !saving.busy && !drafting.busy} />
+      <LeaveGuard when={changed && !saving.busy && !drafting.busy} left={clearDraft} />
       {fixed ? (
         <View style={{ gap: 8 }}>
           <Facts facts={[[text.amount, rupees(opened.total)]]} />
@@ -125,6 +133,7 @@ function Form({ data }: { data: InvoiceData }) {
       <Group>
         <Select
           label={words.from}
+          recent="payer"
           placeholder={words.needCustomer}
           options={payers.map(payerOption)}
           value={form.payerId}

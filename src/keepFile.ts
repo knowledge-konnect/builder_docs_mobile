@@ -7,6 +7,9 @@ export async function keepFile(uri: string, name: string) {
   return copy.uri;
 }
 
+// A photo of a draft can be gone when the phone needed space
+export const isThere = (uri: string) => new File(uri).exists;
+
 export function deleteKept(uri: string) {
   try {
     new File(uri).delete();

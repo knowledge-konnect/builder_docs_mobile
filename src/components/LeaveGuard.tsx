@@ -7,7 +7,8 @@ import { text } from '@/en';
 import { space } from '@/theme';
 
 // Asks before Back throws away what was typed. With back, Back goes one step back in the form instead.
-export function LeaveGuard({ when, back }: { when: boolean; back?: () => void }) {
+// left is called when the person leaves without saving.
+export function LeaveGuard({ when, back, left }: { when: boolean; back?: () => void; left?: () => void }) {
   const [leaving, setLeaving] = useState(false);
   const [leave, setLeave] = useState<() => void>();
   usePreventRemove((when || !!back) && !leaving, ({ repeat }) => (back ? back() : setLeave(() => repeat)));
@@ -22,6 +23,7 @@ export function LeaveGuard({ when, back }: { when: boolean; back?: () => void })
           kind="danger"
           onPress={() => {
             setLeaving(true);
+            left?.();
             stay();
             leave?.();
           }}

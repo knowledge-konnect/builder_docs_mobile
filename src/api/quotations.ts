@@ -255,16 +255,25 @@ function newVersionOf(row: SavedRow): SavedRow {
   };
 }
 
+// The same works, price and terms for someone else: without the customer, the site, the private notes and the ids.
+function copyOf(row: SavedRow): QuotationForm {
+  const form = toForm(newVersionOf(row));
+  return { ...form, customerId: '', project: '', place: '', city: '', privateNotes: '', number: '' };
+}
+
 // The version of this accepted quotation that is not accepted or refused yet. There can be only one.
 export const getOpenVersion = async (id: string) => (await get<{ quotations: (Row & { revision_of: string | null })[] }>('/quotations')).quotations.find((one) => one.revision_of === id && ['Draft', 'Generated', 'Sent'].includes(one.status))?.id;
 
 // Everything the form needs. Without an id it is for a new quotation. With newVersion, it starts as a copy of the one with that id.
-export async function getQuotationForm(id?: string, customerId = '', newVersion = false) {
-  const [contacts, types, company, saved] = await Promise.all([getCustomers(), getTypes(), getCompany(), id ? get<{ quotation: SavedRow }>(`/quotations/${id}`) : undefined]);
+// from is another quotation to copy for a new one.
+export async function getQuotationForm(id?: string, customerId = '', newVersion = false, from?: string) {
+  const [contacts, types, company, saved, source] = await Promise.all([getCustomers(), getTypes(), getCompany(), ...[id, from].map((one) => (one ? get<{ quotation: SavedRow }>(`/quotations/${one}`) : undefined))]);
   const row = saved && (newVersion ? newVersionOf(saved.quotation) : saved.quotation);
   const form: QuotationForm = row
     ? { ...toForm(row), ...(newVersion && { number: '' }) }
-    : { customerId, project: '', typeId: '', sections: [{ title: text.newQuotation.section }], items: [], charges: [], discountType: 'None', discount: null, taxOn: Number(company.default_tax_rate) > 0, taxName: company.default_tax_name || 'GST', taxRate: Number(company.default_tax_rate ?? 0), taxRateId: null, parts: firstParts, date: today(), validUntil: addDays(today(), company.default_validity_days || 30), place: '', city: '', state: '', floors: '', area: '', areaUnit: 'Sq.ft', terms: readTerms(company.default_terms).join('\n'), notes: '', number: '', materials: {}, specifications: [], included: '', excluded: '', privateNotes: '' };
+    : source
+      ? copyOf(source.quotation)
+      : { customerId, project: '', typeId: '', sections: [{ title: text.newQuotation.section }], items: [], charges: [], discountType: 'None', discount: null, taxOn: Number(company.default_tax_rate) > 0, taxName: company.default_tax_name || 'GST', taxRate: Number(company.default_tax_rate ?? 0), taxRateId: null, parts: firstParts, date: today(), validUntil: addDays(today(), company.default_validity_days || 30), place: '', city: '', state: '', floors: '', area: '', areaUnit: 'Sq.ft', terms: readTerms(company.default_terms).join('\n'), notes: '', number: '', materials: {}, specifications: [], included: '', excluded: '', privateNotes: '' };
   const customers = contacts.map(({ id: value, name, phone }) => ({ id: value, name, phone }));
   if (row?.customers && !customers.some((one) => one.id === form.customerId)) customers.push({ id: form.customerId, name: row.customers.name, phone: phoneOf(row.customers.mobile) });
   return { id: !id || newVersion ? newId() : id, form, customers, types, row, versionOf: newVersion ? id : undefined, number: newVersion ? undefined : row?.document_number };

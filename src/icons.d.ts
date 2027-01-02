@@ -56,4 +56,5 @@ export {
   MagnifyingGlassIcon,
   PlusCircleIcon,
   WarningCircleIcon,
+  CopyIcon,
 } from 'phosphor-react-native';

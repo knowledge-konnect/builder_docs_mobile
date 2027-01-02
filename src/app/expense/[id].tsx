@@ -1,14 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { cancelExpense, cancelPaid, getExpense, getPaid, markPaid, type Paid } from '@/api/expenses';
+import { addBillPhoto, type BillFile, deleteDocument, getBillFiles } from '@/api/documents';
 import { gstOf } from '@/billGst';
+import { BillPhotos } from '@/components/BillPhotos';
 import { Button } from '@/components/Button';
 import { Facts } from '@/components/Facts';
 import { Field } from '@/components/Field';
 import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
 import { Menu } from '@/components/Menu';
+import { PhotoView } from '@/components/PhotoView';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
@@ -17,7 +20,7 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { dayWithYear, rupees } from '@/format';
-import { PencilSimpleIcon, ProhibitIcon } from '@/icons';
+import { FileTextIcon, PencilSimpleIcon, ProhibitIcon } from '@/icons';
 import { colors, space } from '@/theme';
 import { showToast } from '@/toast';
 import { useLoad } from '@/useLoad';
@@ -27,7 +30,8 @@ const words = text.expense;
 
 async function getPage(id: string, project: string) {
   const expense = await getExpense(id, project);
-  return { expense, payments: expense.form.bill ? await getPaid(id) : [] };
+  const [payments, files] = await Promise.all([expense.form.bill ? getPaid(id) : [], getBillFiles(expense.form.projectId, id).catch(() => undefined)]);
+  return { expense, payments, files };
 }
 
 // One expense of a project, with edit and cancel. project is the project's id.
@@ -37,7 +41,7 @@ export default function ExpensePage() {
   const paying = useSave();
   const [chosen, setChosen] = useState<Paid>();
   if (!data || failed) return <Loading failed={failed} retry={load} title={words.page} />;
-  const { expense, payments } = data;
+  const { expense, payments, files } = data;
   const { form, supplier, left, cancelled } = expense;
   const facts = (
     [
@@ -92,6 +96,7 @@ export default function ExpensePage() {
         <Text color={cancelled || left > 0 ? colors.amber : colors.green}>{cancelled ? text.history.cancelled : left > 0 ? words.notPaid : words.yes}</Text>
       </View>
       <Facts facts={facts} />
+      {files ? <BillFiles files={files} expenseId={id} projectId={form.projectId} project={expense.project} locked={cancelled} changed={load} /> : <Text color={colors.muted}>{text.billPhoto.notLoaded}</Text>}
       {payments.length > 0 && (
         <Section title={words.payments}>
           <List
@@ -125,6 +130,70 @@ export default function ExpensePage() {
   );
 }
 
+// The photos of the bill, and a file that was added on the website
+function BillFiles({ files, expenseId, projectId, project, locked, changed }: { files: BillFile[]; expenseId: string; projectId: string; project: string; locked: boolean; changed: () => void }) {
+  const bill = text.billPhoto;
+  const [shown, setShown] = useState<string>();
+  const [removing, setRemoving] = useState<string>();
+  const adding = useSave();
+  const deleting = useSave();
+  const pictures = files.filter((one) => one.picture && one.url);
+  const papers = files.filter((one) => !one.picture && one.url);
+  const open = pictures.find((one) => one.id === shown);
+  if (locked && !files.length) return null;
+  const add = (uris: string[]) =>
+    adding.run(
+      async () => {
+        for (const uri of uris) await addBillPhoto(projectId, expenseId, uri);
+      },
+      () => {
+        adding.stop();
+        showToast(bill.added);
+        changed();
+      },
+      bill.failed,
+    );
+  return (
+    <Section title={bill.title}>
+      <BillPhotos pictures={pictures.map(({ id: key, url: uri }) => ({ key, uri }))} project={project} busy={adding.busy} open={setShown} add={locked ? undefined : add} remove={locked ? undefined : setRemoving} />
+      {papers.length > 0 && <List rows={papers.map((one) => ({ key: one.id, icon: FileTextIcon, title: one.name, onPress: () => void Linking.openURL(one.url).catch(() => showToast(text.cannotOpen, true)) }))} />}
+      <SaveProblem words={adding.problem} />
+      <PhotoView photo={open && { id: open.id, uri: open.url, stage: bill.title, project, projectId, note: '', by: '', at: '', state: 'sent' }} close={() => setShown(undefined)} />
+      <Sheet title={bill.removeTitle} open={!!removing} close={() => setRemoving(undefined)}>
+        {removing && (
+          <View style={{ gap: space.l, paddingVertical: space.m }}>
+            <Text color={colors.muted}>{bill.removeNote}</Text>
+            <SaveProblem words={deleting.problem} />
+            <Button
+              title={bill.remove}
+              kind="danger"
+              busy={deleting.busy}
+              onPress={() =>
+                deleting.run(
+                  () => deleteDocument(removing),
+                  () => {
+                    deleting.stop();
+                    setRemoving(undefined);
+                    showToast(bill.removed);
+                    changed();
+                  },
+                )
+              }
+            />
+          </View>
+        )}
+      </Sheet>
+    </Section>
+  );
+}
+
+const SaveProblem = ({ words: problem }: { words: string }) =>
+  problem ? (
+    <Text color={colors.red} accessibilityLiveRegion="polite">
+      {problem}
+    </Text>
+  ) : null;
+
 // A payment to the supplier that was wrong
 function CancelPaid({ id, done }: { id: string; done: () => void }) {
   const [reason, setReason] = useState('');
@@ -133,11 +202,7 @@ function CancelPaid({ id, done }: { id: string; done: () => void }) {
     <View style={{ gap: space.l, paddingVertical: space.m }}>
       <Text color={colors.muted}>{words.cancelPaymentNote}</Text>
       <Field label={text.reason} placeholder={text.reasonExample} value={reason} onChangeText={setReason} maxLength={200} />
-      {saving.problem !== '' && (
-        <Text color={colors.red} accessibilityLiveRegion="polite">
-          {saving.problem}
-        </Text>
-      )}
+      <SaveProblem words={saving.problem} />
       <Button title={words.cancelPayment} kind="danger" disabled={!reason.trim()} busy={saving.busy} onPress={() => saving.run(() => cancelPaid(id, reason.trim()), done)} />
     </View>
   );

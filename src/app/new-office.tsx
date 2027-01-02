@@ -34,7 +34,7 @@ export default function NewOffice() {
 }
 
 function Form({ types, first, id }: { types: OfficeType[]; first: OfficeForm; id?: string }) {
-  const [before] = useState(first);
+  const [before, setBefore] = useState(first);
   const [form, setForm] = useState(first);
   const [reason, setReason] = useState('');
   const set = (change: Partial<OfficeForm>) => setForm({ ...form, ...change });
@@ -44,21 +44,27 @@ function Form({ types, first, id }: { types: OfficeType[]; first: OfficeForm; id
   const needsReason = !!id && before.paid;
   const missing = !form.amount ? text.needAmount : !form.type ? words.needWhat : needsReason && changed && !reason.trim() && words.needReason;
   const names = [...types.map((one) => one.name), ...(form.type && !types.some((one) => one.name === form.type) ? [form.type] : [])];
-  const save = () =>
+  const save = (another = false) =>
     saving.run(
       async () => (id ? changed && changeOffice(id, before, form, types, reason.trim()) : saveOffice(form, types)),
       () => {
-        showToast(text.saved);
-        router.back();
+        showToast(another ? text.savedNext : text.saved);
+        if (!another) return router.back();
+        // What it was for, the day and how it was paid stay
+        const fresh: OfficeForm = { ...form, amount: null, paidTo: '', number: '', note: '', more: '' };
+        setBefore(fresh);
+        setForm(fresh);
+        saving.stop();
+        amountField.current?.focus();
       },
     );
 
   return (
-    <Screen header={<TopBar title={id ? words.edit : words.add} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onMissing={!form.amount ? () => amountField.current?.focus() : undefined} onPress={save} />}>
+    <Screen header={<TopBar title={id ? words.edit : words.add} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onMissing={!form.amount ? () => amountField.current?.focus() : undefined} onPress={() => save()} another={id ? undefined : () => save(true)} />}>
       <LeaveGuard when={changed && !saving.busy} />
       <AmountInput ref={amountField} label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
       <Group>
-        <Select label={words.what} placeholder={words.choose} options={names.map((name) => ({ value: name, title: name }))} value={form.type} onChange={(type) => set({ type })} />
+        <Select label={words.what} recent="office type" placeholder={words.choose} options={names.map((name) => ({ value: name, title: name }))} value={form.type} onChange={(type) => set({ type })} />
         <Choices label={words.isPaid} options={[{ value: 'yes', title: words.paid }, { value: 'no', title: words.unpaid }]} value={form.paid ? 'yes' : 'no'} onChange={(value) => set({ paid: value === 'yes' })} />
         {form.paid && <PaidByChoices label={words.how} value={form.paidBy} onChange={(paidBy) => set({ paidBy })} />}
         <DayField label={text.date} value={form.date} onChange={(date) => set({ date })} {...paidDays()} />
