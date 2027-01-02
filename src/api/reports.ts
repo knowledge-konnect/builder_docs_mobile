@@ -24,7 +24,7 @@ export async function getMonths(): Promise<Month[]> {
 // A report as the server gives it. This app only draws it, so its numbers are the website's and the PDF's.
 export type Cell = string | number | null;
 export type Column = { name: string; kind: 'text' | 'date' | 'money' | 'number' | 'percent'; phone?: 'title' | 'note' | 'main' };
-export type ReportRow = { cells: Cell[]; to?: { kind: 'project' | 'invoice' | 'expense' | 'receipt' | 'customer' | 'supplier' | 'office'; id: string }; late?: boolean };
+export type ReportRow = { cells: Cell[]; to?: { kind: 'project' | 'invoice' | 'expense' | 'receipt' | 'customer' | 'supplier' | 'office' | 'booking'; id: string }; late?: boolean };
 export type Report = {
   id: ReportId;
   title: string;

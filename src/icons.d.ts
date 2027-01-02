@@ -10,6 +10,8 @@ export {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
   ChartBarIcon,
+  PercentIcon,
+  ChartPieSliceIcon,
   ClockCounterClockwiseIcon,
   GearSixIcon,
   HardHatIcon,

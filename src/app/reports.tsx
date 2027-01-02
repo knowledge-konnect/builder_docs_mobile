@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { getCompany } from '@/api/company';
 import { getMonths } from '@/api/reports';
 import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
@@ -13,15 +14,19 @@ import { colors } from '@/theme';
 import { useLoad } from '@/useLoad';
 
 const words = text.reports;
+const getAll = async () => {
+  const [months, company] = await Promise.all([getMonths(), getCompany()]);
+  return { months, sells: !!company.enabled_business_models?.includes('property_development') };
+};
 
 export default function Reports() {
-  const { data: months, failed, load, pull } = useLoad(getMonths, 'reports-2');
-  if (!months || failed) return <Loading failed={failed} retry={load} title={words.title} look="cards" />;
+  const { data, failed, load, pull } = useLoad(getAll, 'reports-3');
+  if (!data || failed) return <Loading failed={failed} retry={load} title={words.title} look="cards" />;
   return (
     <Screen pull={pull} header={<TopBar title={words.title} />}>
-      <List rows={reports.map(({ id, title, note, icon, tone }) => ({ key: id, title, note, icon, tone, onPress: () => router.push(`/report?id=${id}`) }))} />
+      <List rows={reports.filter((one) => !one.flats || data.sells).map(({ id, title, note, icon, tone }) => ({ key: id, title, note, icon, tone, onPress: () => router.push(`/report?id=${id}`) }))} />
       <Section title={words.months}>
-        <MonthBars months={months} />
+        <MonthBars months={data.months} />
       </Section>
       <Text size="small" color={colors.muted}>
         {words.note}

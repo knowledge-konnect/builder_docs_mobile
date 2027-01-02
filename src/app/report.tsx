@@ -31,7 +31,7 @@ const periods = (Object.keys(words.periods) as Period[]).map((value) => ({ value
 export default function ReportPage() {
   const { id, project = '', person } = useLocalSearchParams<{ id: ReportId; project?: string; person?: string }>();
   const about = reports.find((one) => one.id === id);
-  const [period, setPeriod] = useState<Period>(about?.period === 'month' ? 'month' : 'all');
+  const [period, setPeriod] = useState<Period>(about && about.period !== 'none' ? about.period : 'all');
   const [days, setDays] = useState(() => datesOf('month'));
   const [projectId, setProjectId] = useState(project);
   const dated = about?.period !== 'none';
@@ -183,6 +183,7 @@ const pages: Record<NonNullable<ReportRow['to']>['kind'], (id: string) => Href> 
   invoice: (id) => `/invoice/${id}`,
   expense: (id) => `/expense/${id}`,
   receipt: (id) => `/receipt/${id}`,
+  booking: (id) => `/booking/${id}`,
   office: (id) => `/office-expense/${id}`,
   customer: (id) => `/report?id=customer&person=${id}`,
   supplier: (id) => `/report?id=supplier&person=${id}`,

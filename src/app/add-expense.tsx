@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { changeExpense, type ExpenseForm, type ExpenseType, getExpense, getExpenseTypes, saveExpense } from '@/api/expenses';
+import { getCompany } from '@/api/company';
 import { getSuppliers, type Person } from '@/api/people';
 import { getProjects, type Project } from '@/api/projects';
+import { gstOf } from '@/billGst';
 import { AmountInput } from '@/components/AmountInput';
 import { Choices } from '@/components/Choices';
 import { DayField, paidDays } from '@/components/DayField';
@@ -16,6 +18,7 @@ import { Select } from '@/components/Select';
 import { TopBar } from '@/components/TopBar';
 import { addDays, today } from '@/dates';
 import { text } from '@/en';
+import { rupees } from '@/format';
 import { showToast } from '@/toast';
 import { useAdded } from '@/useAdded';
 import { useLoad } from '@/useLoad';
@@ -28,11 +31,11 @@ const dueDays = () => [7, 15, 30].map((days) => ({ title: words.days(days), day:
 // From a purchase order it starts as the supplier's bill, with what is not billed yet. With bill, as a supplier's bill too.
 export default function AddExpense() {
   const { project = '', edit, order, supplier = '', amount, note = '', bill } = useLocalSearchParams<{ project?: string; edit?: string; order?: string; bill?: string; supplier?: string; amount?: string; note?: string }>();
-  const { data, failed, load } = useLoad(useCallback(() => Promise.all([getProjects(), getSuppliers(), getExpenseTypes(), edit ? getExpense(edit, project) : undefined]), [edit, project]));
+  const { data, failed, load } = useLoad(useCallback(() => Promise.all([getProjects(), getSuppliers(), getExpenseTypes(), getCompany(), edit ? getExpense(edit, project) : undefined]), [edit, project]));
   if (!data || failed) return <Loading failed={failed} retry={load} title={edit ? words.edit : words.title} />;
-  const [projects, suppliers, types, expense] = data;
+  const [projects, suppliers, types, company, expense] = data;
   const projectId = projects.some((one) => one.id === project) ? project : (projects[0]?.id ?? '');
-  const first = expense?.form ?? { projectId, type: order && types.some((one) => one.name === 'Materials') ? 'Materials' : '', amount: Number(amount) || null, date: today(), bill: !!order || !!bill, paid: true, supplierId: supplier, dueOn: order || bill ? addDays(today(), 15) : '', paidTo: '', number: '', note, orderId: order };
+  const first = expense?.form ?? { projectId, type: order && types.some((one) => one.name === 'Materials') ? 'Materials' : '', amount: Number(amount) || null, date: today(), bill: !!order || !!bill, paid: true, supplierId: supplier, dueOn: order || bill ? addDays(today(), 15) : '', paidTo: '', number: '', note, gst: '0' as const, gstTyped: null, claim: !!company.gst_number, orderId: order };
   return <Form projects={projects} suppliers={suppliers} types={types} first={first} id={edit} supplierName={expense?.supplier} />;
 }
 
@@ -48,11 +51,21 @@ function Form({ projects, suppliers, types, first, id, supplierName }: Props) {
   const amountField = useRef<FieldRef>(null);
   const saving = useSave();
 
+  const gst = gstOf(form);
+  const wrongGst = gst > 0 && gst >= (form.amount ?? 0);
   const wrongDue = form.bill && form.dueOn !== '' && form.dueOn < form.date;
-  const missing = !form.projectId ? words.needProject : !form.amount ? text.needAmount : !form.type ? words.needType : form.bill && !form.supplierId && (!id || before.supplierId !== '') ? words.needSupplier : wrongDue && words.wrongDue;
+  const missing = !form.projectId ? words.needProject : !form.amount ? text.needAmount : !form.type ? words.needType : form.bill && !form.supplierId && (!id || before.supplierId !== '') ? words.needSupplier : wrongDue ? words.wrongDue : wrongGst && words.wrongGst;
   // A category or supplier that is not in the list any more is still shown
   const names = [...types.map((one) => one.name), ...(form.type && !types.some((one) => one.name === form.type) ? [form.type] : [])];
   const people = [...suppliers, ...(form.supplierId && !suppliers.some((one) => one.id === form.supplierId) ? [{ id: form.supplierId, name: supplierName ?? '', place: '' }] : [])];
+
+  const gstFields = (
+    <>
+      <Choices label={gst > 0 && form.gst !== 'other' ? `${words.gst}: ${rupees(gst)}` : words.gst} options={(['0', '5', '18', 'other'] as const).map((value) => ({ value, title: value === '0' ? text.invoice.noGst : value === 'other' ? words.gstOther : `${value}%` }))} value={form.gst} onChange={(value) => set({ gst: value })} />
+      {form.gst === 'other' && <AmountInput label={words.gstAmount} value={form.gstTyped} onChange={(gstTyped) => set({ gstTyped })} />}
+      {gst > 0 && <Choices label={words.claim} options={[{ value: 'yes', title: words.claimYes }, { value: 'no', title: words.claimNo }]} value={form.claim ? 'yes' : 'no'} onChange={(value) => set({ claim: value === 'yes' })} />}
+    </>
+  );
 
   const save = () =>
     saving.run(
@@ -117,12 +130,14 @@ function Form({ projects, suppliers, types, first, id, supplierName }: Props) {
             }}
           />
         )}
+        {form.bill && gstFields}
         {form.bill && <DayField label={words.due} value={form.dueOn} onChange={(dueOn) => set({ dueOn })} quick={dueDays()} error={wrongDue ? words.wrongDue : undefined} optional />}
         <DayField label={text.date} value={form.date} onChange={(date) => set({ date })} {...paidDays()} />
         <Field label={text.note} placeholder={words.noteExample} value={form.note} onChangeText={(note) => set({ note })} maxLength={200} />
-        <Fold title={form.bill ? words.number : `${words.number}, ${words.paidTo.toLowerCase()}`} shows={[form.number, !form.bill && form.paidTo].filter(Boolean).join(', ')}>
+        <Fold title={form.bill ? words.number : `${words.number}, ${words.paidTo.toLowerCase()}, GST`} shows={[form.number, !form.bill && form.paidTo, !form.bill && gst > 0 && `GST ${rupees(gst)}`].filter(Boolean).join(', ')}>
           <Field label={words.number} value={form.number} onChangeText={(number) => set({ number })} autoCapitalize="characters" autoCorrect={false} maxLength={100} />
           {!form.bill && <Field label={words.paidTo} value={form.paidTo} onChangeText={(paidTo) => set({ paidTo })} autoCapitalize="words" maxLength={200} />}
+          {!form.bill && gstFields}
         </Fold>
       </Group>
     </Screen>

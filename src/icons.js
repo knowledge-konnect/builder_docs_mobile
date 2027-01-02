@@ -54,3 +54,5 @@ export { BookOpenIcon } from 'phosphor-react-native/src/icons/BookOpen';
 export { CalendarDotsIcon } from 'phosphor-react-native/src/icons/CalendarDots';
 export { ShareNetworkIcon } from 'phosphor-react-native/src/icons/ShareNetwork';
 export { TrendUpIcon } from 'phosphor-react-native/src/icons/TrendUp';
+export { ChartPieSliceIcon } from 'phosphor-react-native/src/icons/ChartPieSlice';
+export { PercentIcon } from 'phosphor-react-native/src/icons/Percent';

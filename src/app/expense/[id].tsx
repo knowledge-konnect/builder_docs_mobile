@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { cancelExpense, cancelPaid, getExpense, getPaid, markPaid, type Paid } from '@/api/expenses';
+import { gstOf } from '@/billGst';
 import { Button } from '@/components/Button';
 import { Facts } from '@/components/Facts';
 import { Field } from '@/components/Field';
@@ -45,6 +46,7 @@ export default function ExpensePage() {
       [words.paidTo, supplier],
       [text.date, dayWithYear(form.date)],
       [words.number, form.number],
+      [words.gst, gstOf(form) > 0 ? `${rupees(gstOf(form))}${form.claim ? `, ${words.claimed}` : ''}` : ''],
       [text.note, form.note],
       [text.invoice.due, form.bill && form.dueOn && left > 0 ? dayWithYear(form.dueOn) : ''],
       [words.left, left > 0 && !cancelled ? rupees(left) : ''],
