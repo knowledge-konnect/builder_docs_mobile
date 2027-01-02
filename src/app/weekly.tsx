@@ -12,8 +12,9 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { openWhatsApp } from '@/contact';
 import { text } from '@/en';
-import { CheckCircleIcon, WhatsappLogoIcon } from '@/icons';
+import { CheckCircleIcon, ShareNetworkIcon, WhatsappLogoIcon } from '@/icons';
 import { colors, radius, space } from '@/theme';
+import { shareFile } from '@/sharePdf';
 import { useLoad } from '@/useLoad';
 import { useSave } from '@/useSave';
 
@@ -26,6 +27,7 @@ export default function WeeklyUpdate() {
   const [typed, setTyped] = useState<string>();
   const [picked, setPicked] = useState<string[]>();
   const saving = useSave();
+  const pdf = useSave();
   if (!data || failed) return <Loading failed={failed} retry={load} />;
 
   const message = typed ?? data.message;
@@ -51,6 +53,12 @@ export default function WeeklyUpdate() {
               {saving.problem}
             </Text>
           )}
+          {pdf.problem !== '' && (
+            <Text color={colors.red} accessibilityLiveRegion="polite">
+              {pdf.problem}
+            </Text>
+          )}
+          <Button title={words.pdf} kind="outline" icon={ShareNetworkIcon} busy={pdf.busy} disabled={saving.busy} onPress={() => pdf.run(() => shareFile(`/projects/${project}/progress-pdf?photos=${chosen.join(',')}`, words.pdfName, 'pdf'), pdf.stop, text.report.failed)} />
           <Button title={words.send} kind="whatsapp" icon={WhatsappLogoIcon} busy={saving.busy} disabled={!message.trim()} onPress={send} />
         </View>
       }
@@ -86,6 +94,9 @@ export default function WeeklyUpdate() {
           </Text>
         )}
         {!data.canOpen && <Button title={words.invite} kind="small" onPress={() => router.push(`/invite?project=${project}&kind=customer`)} />}
+        <Text size="small" color={colors.muted}>
+          {words.pdfNote}
+        </Text>
       </Section>
     </Screen>
   );

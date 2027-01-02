@@ -1,6 +1,7 @@
 import { get, put, remove, saveMoney } from '@/api/client';
 import type { PaidBy } from '@/api/money';
 import { changes } from '@/changes';
+import { type GstChoice, gstChoiceOf, gstOf } from '@/billGst';
 
 export type ExpenseType = { id?: string; name: string };
 
@@ -15,7 +16,7 @@ export async function getExpenseTypes() {
 }
 
 // A bill is paid to a supplier later. Any other expense is paid, or not paid yet.
-export type ExpenseForm = { projectId: string; type: string; amount: number | null; date: string; bill: boolean; paid: boolean; supplierId: string; dueOn: string; paidTo: string; number: string; note: string; orderId?: string };
+export type ExpenseForm = { projectId: string; type: string; amount: number | null; date: string; bill: boolean; paid: boolean; supplierId: string; dueOn: string; paidTo: string; number: string; note: string; gst: GstChoice; gstTyped: number | null; claim: boolean; orderId?: string };
 
 const toBody = (form: ExpenseForm, types: ExpenseType[]) => ({
   projectId: form.projectId,
@@ -23,6 +24,8 @@ const toBody = (form: ExpenseForm, types: ExpenseType[]) => ({
   category: form.type,
   description: form.note.trim() || form.type,
   billAmount: form.amount ?? 0,
+  gstAmount: gstOf(form),
+  gstClaim: gstOf(form) > 0 && form.claim,
   billDate: form.date,
   supplierBillNumber: form.number.trim() || null,
   ...(form.bill ? { expenseType: 'supplier_bill', supplierPartyId: form.supplierId || null, dueDate: form.dueOn || null, ...(form.orderId && { purchaseOrderId: form.orderId }) } : { expenseType: 'direct', status: form.paid ? 'paid' : 'unpaid', supplierName: form.paidTo.trim() || null }),
@@ -52,6 +55,8 @@ type Row = {
   due_date: string | null;
   created_at: string;
   bill_amount: number;
+  gst_amount?: number;
+  gst_claim?: boolean;
   outstanding_amount: number;
   status: string;
   project: { name: string } | null;
@@ -87,6 +92,9 @@ export async function getExpense(id: string, projectId: string): Promise<Expense
       paidTo: bill ? '' : (row.supplier_name ?? ''),
       number: row.supplier_bill_number ?? '',
       note: row.description === row.category ? '' : (row.description ?? ''),
+      gst: gstChoiceOf(Number(row.bill_amount), Number(row.gst_amount ?? 0)),
+      gstTyped: Number(row.gst_amount) || null,
+      claim: Number(row.gst_amount) > 0 ? row.gst_claim === true : true,
     },
     project: row.project?.name ?? '',
     supplier: row.supplier_name ?? '',
