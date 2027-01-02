@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { getGivenBy, type InProject } from '@/api/investors';
 import { type Due, getToPay } from '@/api/money';
-import { getCustomerIds, getPerson, type PersonType, removePerson } from '@/api/people';
+import { getCustomerIds, getIsHidden, getPerson, type PersonType, removePerson, setHidden } from '@/api/people';
 import { getProjects, type Project } from '@/api/projects';
 import { Button } from '@/components/Button';
 import { Facts } from '@/components/Facts';
@@ -18,7 +18,7 @@ import { TopBar } from '@/components/TopBar';
 import { callPhone, openWhatsApp } from '@/contact';
 import { text } from '@/en';
 import { dueWords, rupees } from '@/format';
-import { FileTextIcon, PencilSimpleIcon, PhoneIcon, ProhibitIcon, WhatsappLogoIcon } from '@/icons';
+import { EyeIcon, EyeSlashIcon, FileTextIcon, PencilSimpleIcon, PhoneIcon, ProhibitIcon, WhatsappLogoIcon } from '@/icons';
 import { colors, space, status } from '@/theme';
 import { showToast } from '@/toast';
 import { useLoad } from '@/useLoad';
@@ -26,12 +26,13 @@ import { useLoad } from '@/useLoad';
 const words = text.person;
 
 async function getAll(id: string, type: PersonType) {
-  const [person, projects, bills] = await Promise.all([
+  const [person, hidden, projects, bills] = await Promise.all([
     getPerson(id),
+    getIsHidden(id),
     type === 'customer' ? Promise.all([getCustomerIds(id), getProjects()]).then(([ids, all]) => all.filter((one) => ids.includes(one.customerId))) : [],
     type === 'supplier' ? getToPay().then((all) => all.filter((one) => one.contactId === id)) : [],
   ]);
-  return { person, projects, bills, given: type === 'investor' ? await getGivenBy(id, person.email) : [] };
+  return { person, hidden, projects, bills, given: type === 'investor' ? await getGivenBy(id, person.email) : [] };
 }
 
 // One customer, supplier or investor, with their projects or bills
@@ -39,13 +40,28 @@ export default function PersonPage() {
   const { id, type = 'customer' } = useLocalSearchParams<{ id: string; type?: PersonType }>();
   const { data, failed, load, pull } = useLoad(useCallback(() => getAll(id, type), [id, type]));
   if (!data || failed) return <Loading failed={failed} retry={load} />;
-  const { person, projects, bills, given } = data;
+  const { person, hidden, projects, bills, given } = data;
   const facts = ([[words.phone, person.phone], [words.email, person.email], [words.address, [person.address, person.city, person.state, person.pin].filter(Boolean).join(', ')], [text.personForm.contactName, person.contactName], [text.personForm.notes, person.notes], [words.gst, person.gst]] as [string, string][]).filter(([, value]) => value);
 
   const menu = (
     <Menu
       items={[
         { title: text.personForm.edit, icon: PencilSimpleIcon, onPress: () => router.push(`/new-person?edit=${id}&type=${type}`) },
+        {
+          title: hidden ? text.personForm.showAgain : text.personForm.hide,
+          icon: hidden ? EyeIcon : EyeSlashIcon,
+          ask: {
+            title: hidden ? text.personForm.showAgain : text.personForm.hideTitle(person.name),
+            note: hidden ? person.name : text.personForm.hideNote,
+            button: hidden ? text.personForm.showAgain : text.personForm.hide,
+            safe: true,
+            run: () => setHidden(id, !hidden),
+            done: () => {
+              showToast(hidden ? text.personForm.shownAgain : text.personForm.hidden);
+              router.back();
+            },
+          },
+        },
         {
           title: text.personForm.remove,
           icon: ProhibitIcon,
@@ -69,7 +85,7 @@ export default function PersonPage() {
       pull={pull}
       header={<TopBar title={person.name} note={person.city} right={menu} />}
       footer={
-        type === 'customer' && (
+        type === 'customer' && !hidden && (
           <View style={styles.row}>
             <Half title={words.quotation} onPress={() => router.push(`/new-quotation?customer=${id}`)} />
             <Half title={words.project} main onPress={() => router.push(`/new-project?customer=${id}`)} />

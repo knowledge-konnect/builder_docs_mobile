@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { isStaff } from '@/api/account';
 import { sendPhoto } from '@/api/photos';
 import { getMyWork, stageNow } from '@/api/projects';
 import { Button } from '@/components/Button';
@@ -20,6 +21,7 @@ import { CameraIcon, ImagesIcon } from '@/icons';
 import { box, colors, radius, space } from '@/theme';
 import { choosePhoto, takePhoto } from '@/takePhoto';
 import { showToast } from '@/toast';
+import { useAdded } from '@/useAdded';
 import { useLoad } from '@/useLoad';
 import { useSave } from '@/useSave';
 
@@ -36,9 +38,10 @@ export default function AddPhoto() {
   const [uri, setUri] = useState('');
   const [note, setNote] = useState('');
   const saving = useSave();
+  const newProject = useAdded(projects?.map((one) => one.id) ?? []);
   if (!projects || failed) return <Loading failed={failed} retry={load} />;
 
-  const project = projects.find((one) => one.id === chosen) ?? projects[0];
+  const project = projects.find((one) => one.id === (newProject.added ?? chosen)) ?? projects[0];
   const stages = project?.stages ?? [];
   const stageId = stageChosen ?? stageNow(stages)?.id ?? other; // the work going on now
   const stage = stages.find((one) => one.id === stageId)?.name ?? words.other;
@@ -54,7 +57,7 @@ export default function AddPhoto() {
   const send = () => project && saving.run(() => sendPhoto({ id, projectId: project.id, project: project.name, stageId: stageId === other ? undefined : stageId, stage, note: note.trim(), uri }), close, words.failed);
 
   return (
-    <Screen header={<TopBar title={words.title} />} footer={<SaveFooter saving={saving} title={words.send} missing={!uri && words.need} onPress={send} />}>
+    <Screen header={<TopBar title={words.title} />} footer={<SaveFooter saving={saving} title={words.send} missing={!project ? text.expense.needProject : !uri && words.need} onPress={send} />}>
       <LeaveGuard when={uri !== '' && !saving.busy} />
       {uri ? (
         <View style={{ gap: space.s }}>
@@ -79,9 +82,23 @@ export default function AddPhoto() {
         options={projects.map(({ id, name, place }) => ({ value: id, title: name, note: place }))}
         value={project?.id}
         onChange={(id) => {
+          newProject.stop();
           setChosen(id);
           setStage(undefined);
         }}
+        placeholder={text.work.none}
+        add={
+          isStaff() // the office adds projects
+            ? undefined
+            : {
+                title: text.addProject,
+                onPress: () => {
+                  newProject.watch();
+                  setStage(undefined);
+                  router.push('/new-project?then=back');
+                },
+              }
+        }
       />
       <Choices label={words.stage} options={[...near.map((one) => ({ value: one.id, title: one.name })), { value: other, title: words.other }]} value={stageId} onChange={setStage} />
       <Field label={text.noteOptional} placeholder={words.noteExample} value={note} onChangeText={setNote} maxLength={200} />

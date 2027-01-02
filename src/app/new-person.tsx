@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { addPerson, emptyPerson, getPerson, type PersonForm, type PersonType, savePerson } from '@/api/people';
+import { View } from 'react-native';
+import { addPerson, addRole, emptyPerson, findSaved, getPerson, type NewType, type PersonForm, type Saved, savePerson } from '@/api/people';
+import { Button } from '@/components/Button';
 import { Choices } from '@/components/Choices';
 import { Field, type FieldRef } from '@/components/Field';
 import { Fold, Group } from '@/components/Group';
@@ -10,24 +12,31 @@ import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { Select } from '@/components/Select';
+import { Sheet } from '@/components/Sheet';
+import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
+import { UsersThreeIcon } from '@/icons';
+import { canPickContact, pickContact } from '@/pickContact';
 import { states } from '@/states';
+import { colors, space } from '@/theme';
 import { showToast } from '@/toast';
+import { tellAdded } from '@/useAdded';
 import { useLoad } from '@/useLoad';
 import { useSave } from '@/useSave';
 
 const words = text.personForm;
-type Params = { type?: PersonType; then?: 'quotation'; edit?: string };
+type Params = { type?: NewType; then?: 'quotation'; edit?: string; name?: string };
 type Name = Exclude<keyof PersonForm, 'business'>;
 
-// A new customer, supplier or investor, or with edit the one with that id. then opens the new quotation for this customer.
+// A new customer, supplier, investor or landowner, or with edit the one with that id. name is what was typed in a form.
+// then opens the new quotation for this customer.
 export default function NewPerson() {
-  const { type = 'customer', then, edit } = useLocalSearchParams<Params>();
-  return edit ? <Edit id={edit} type={type} /> : <Form first={emptyPerson} type={type} then={then} />;
+  const { type = 'customer', then, edit, name = '' } = useLocalSearchParams<Params>();
+  return edit ? <Edit id={edit} type={type} /> : <Form first={emptyPerson} typed={name} type={type} then={then} />;
 }
 
-function Edit({ id, type }: { id: string; type: PersonType }) {
+function Edit({ id, type }: { id: string; type: NewType }) {
   const { data, failed, load } = useLoad(useCallback(() => getPerson(id), [id]));
   if (!data || failed) return <Loading failed={failed} retry={load} title={words.edit} />;
   return <Form first={data} id={id} type={type} />;
@@ -42,9 +51,11 @@ const rules: { [name in Name]?: [(value: string) => boolean, string] } = {
   pin: [(value) => !value || /^\d{6}$/.test(value), words.wrongPin],
 };
 
-function Form({ first, id, type = 'customer', then }: { first: PersonForm; id?: string; type?: PersonType; then?: Params['then'] }) {
+function Form({ first, typed = '', id, type = 'customer', then }: { first: PersonForm; typed?: string; id?: string; type?: NewType; then?: Params['then'] }) {
   const [before] = useState(first);
-  const [now, setNow] = useState(first);
+  // What was typed in a search is a number or a name
+  const [now, setNow] = useState(() => (/^[\d\s+]{5,}$/.test(typed) ? { ...first, phone: typed.replace(/\D/g, '').slice(-10) } : typed ? { ...first, name: typed } : first));
+  const [found, setFound] = useState<Saved>(); // someone with this name or number
   const [tried, setTried] = useState(false);
   const phoneField = useRef<FieldRef>(null);
   const cityField = useRef<FieldRef>(null);
@@ -61,22 +72,38 @@ function Form({ first, id, type = 'customer', then }: { first: PersonForm; id?: 
   const field = (name: Name, clean = (typed: string) => typed) => ({ label: words[name], value: now[name], onChangeText: (typed: string) => set({ [name]: clean(typed) }), error: tried ? wrong(name) : undefined });
   const shows = (...values: string[]) => values.filter(Boolean).join(', ');
 
+  const done = (saved: string) => {
+    showToast(text.saved);
+    setFound(undefined);
+    tellAdded(saved);
+    if (then) router.replace(`/new-quotation?customer=${saved}`);
+    else router.back();
+  };
   const save = () => {
     setTried(true);
     if ((Object.keys(rules) as Name[]).some(wrong)) return;
+    if (id) return saving.run(() => savePerson(id, before, now), () => done(id));
     saving.run(
-      async () => (id ? (await savePerson(id, before, now), id) : addPerson(type, now)),
-      (saved) => {
-        showToast(text.saved);
-        if (then) router.replace(`/new-quotation?customer=${saved}`);
-        else router.back();
+      async () => {
+        const same = await findSaved(now);
+        return same ? { same } : { id: await addPerson(type, now) };
+      },
+      (result) => {
+        if (result.id) return done(result.id);
+        saving.stop();
+        setFound(result.same);
       },
     );
+  };
+  const pick = async () => {
+    const one = await pickContact();
+    if (one) set({ name: one.name || now.name, phone: one.phone || now.phone });
   };
 
   return (
     <Screen header={<TopBar title={id ? words.edit : words[type]} note={id ? before.name : undefined} />} footer={<SaveFooter saving={saving} title={words.save} onPress={save} />}>
       <LeaveGuard when={JSON.stringify(now) !== JSON.stringify(before) && !saving.busy} />
+      {!id && canPickContact && <Button title={words.pick} kind="outline" icon={UsersThreeIcon} onPress={pick} />}
       <Group>
         <Field {...field('name')} next={phoneField} autoCapitalize="words" />
         <Field {...field('phone', (typed) => typed.replace(/\D/g, '').slice(-10))} ref={phoneField} next={cityField} keyboardType="phone-pad" />
@@ -102,6 +129,20 @@ function Form({ first, id, type = 'customer', then }: { first: PersonForm; id?: 
           </Fold>
         </Group>
       </Section>
+      <Sheet title={words.found} open={!!found} close={() => setFound(undefined)}>
+        {found && (
+          <View style={{ gap: space.m, paddingVertical: space.m }}>
+            <Text>{found.by === 'name' ? words.savedName(found.name, found.phone) : words.savedPhone(found.name)}</Text>
+            {saving.problem !== '' && (
+              <Text color={colors.red} accessibilityLiveRegion="polite">
+                {saving.problem}
+              </Text>
+            )}
+            <Button title={words.use(found.name)} busy={saving.busy} onPress={() => saving.run(() => addRole(found, type, now.phone), done)} />
+            {found.by === 'phone' && <Button title={words.addToo(now.name.trim())} kind="outline" disabled={saving.busy} onPress={() => saving.run(() => addPerson(type, now), done)} />}
+          </View>
+        )}
+      </Sheet>
     </Screen>
   );
 }

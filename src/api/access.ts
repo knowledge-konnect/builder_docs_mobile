@@ -1,6 +1,7 @@
 import { ApiError, get, post, remove } from '@/api/client';
 import { type Access, accessOf, getInvestorId, getInvestorsOf, type InvitedRow, saveInvestorEmail } from '@/api/investors';
 import { type Contact, getBillingCustomers, getContactsWithEmail, saveEmail } from '@/api/people';
+import { getBuyers } from '@/api/flats';
 import { getProject } from '@/api/projects';
 import { text } from '@/en';
 
@@ -20,6 +21,7 @@ const toInvite = (person: Omit<Invite, 'link' | 'until'>, { token, expiresAt }: 
 export async function getAccess(projectId: string) {
   const [project, customers, billing, investors, { access }] = await Promise.all([getProject(projectId), getContactsWithEmail('customer'), getBillingCustomers(), getInvestorsOf(projectId), get<{ access: ClientRow[] }>(`/project-client-access?projectId=${projectId}`)]);
   const flats = project.model === 'property_development';
+  const buyers = flats ? (await getBuyers()).filter((one) => one.projectId === projectId).map((one) => billing.find((row) => row.id === one.customerId)?.contactId) : [];
   const contactId = billing.find((one) => one.id === project.customerId)?.contactId;
   const clients = access
     .filter((row) => row.invitation_status !== 'revoked')
@@ -29,8 +31,8 @@ export async function getAccess(projectId: string) {
     });
   return {
     name: project.name,
-    // A house has one customer, so only that one can be invited. Flats have many buyers.
-    customers: flats ? customers : customers.filter((one) => one.id === contactId),
+    // A house has one customer, so only that one can be invited. Flats have many buyers, each with a booking.
+    customers: flats ? customers.filter((one) => buyers.includes(one.id)) : customers.filter((one) => one.id === contactId),
     flats,
     hasCustomer: flats || project.customerId !== '',
     people: [...clients, ...investors.filter((one) => one.active).map(({ id, name, email, phone, contactId: contact, access: now }): CanSee => ({ id, kind: 'investor', name, email, phone, access: now, contactId: contact }))],

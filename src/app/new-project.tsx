@@ -8,6 +8,7 @@ import { DayField } from '@/components/DayField';
 import { Field } from '@/components/Field';
 import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
+import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
@@ -17,21 +18,23 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees, shortDay } from '@/format';
+import { HandshakeIcon } from '@/icons';
 import { colors, space } from '@/theme';
 import { showToast } from '@/toast';
-import { useAdded } from '@/useAdded';
+import { tellAdded, useAdded } from '@/useAdded';
 import { useLoad } from '@/useLoad';
 import { useSave } from '@/useSave';
 
 const words = text.projectForm;
-type Start = { quotation?: string; customer?: string };
+type Start = { quotation?: string; customer?: string; flats?: string; then?: 'back' };
 
 // A new project, or with edit the project with that id. quotation is an accepted quotation, customer is a contact's id.
+// flats is for a project that sells them. then goes back to the form that needed a project.
 export default function NewProject() {
-  const { edit, quotation, customer } = useLocalSearchParams<Start & { edit?: string }>();
+  const { edit, quotation, customer, flats, then } = useLocalSearchParams<Start & { edit?: string }>();
   const { data, failed, load } = useLoad(useCallback(() => getProjectForm(edit), [edit]));
   if (!data || failed) return <Loading failed={failed} retry={load} title={edit ? words.edit : words.title} />;
-  return <Form data={data} start={{ quotation, customer }} />;
+  return <Form data={data} start={{ quotation, customer, flats, then }} />;
 }
 
 const digits = (typed: string) => typed.replace(/\D/g, '').slice(0, 5);
@@ -55,7 +58,7 @@ function Form({ data, start }: { data: ProjectFormData; start: Start }) {
     if (!isNew) return { ...form, quotationId: id, customerId: one.customerId || form.customerId };
     return { ...form, quotationId: id, customerId: one.customerId || form.customerId, name: one.name || form.name, place: one.place || form.place, typeId: one.typeId || form.typeId, amount: one.amount || form.amount };
   };
-  const [first] = useState(() => fill({ ...opened.form, customerId: start.customer ?? opened.form.customerId }, start.quotation ?? opened.form.quotationId));
+  const [first] = useState(() => fill({ ...opened.form, customerId: start.customer ?? opened.form.customerId, model: start.flats && models.includes('property_development') ? 'property_development' : opened.form.model }, start.quotation ?? opened.form.quotationId));
   const [typed, setForm] = useState(first);
   const newCustomer = useAdded(customers.map((one) => one.id));
   const newLandowner = useAdded(people.map((one) => one.id));
@@ -64,10 +67,10 @@ function Form({ data, start }: { data: ProjectFormData; start: Start }) {
   const form: ProjectForm = { ...typed, customerId: newCustomer.added ?? typed.customerId, landownerId: newLandowner.added ?? typed.landownerId };
   const set = (change: Partial<ProjectForm>) => setForm({ ...form, ...change });
   const field = (name: 'name' | 'place' | 'notes' | 'jdaNumber' | 'jdaLink') => ({ label: words[name], value: form[name], onChangeText: (value: string) => set({ [name]: value }) });
-  const addName = (type: 'customer' | 'supplier', watch: () => void) => {
+  const addName = (type: 'customer' | 'landowner', watch: () => void) => (name: string) => {
     setForm(form);
     watch();
-    router.push(`/new-person?type=${type}`);
+    router.push(`/new-person?type=${type}&name=${encodeURIComponent(name)}`);
   };
 
   const develops = form.model === 'property_development';
@@ -98,7 +101,8 @@ function Form({ data, start }: { data: ProjectFormData; start: Start }) {
       () => saveProject(form, opened),
       (id) => {
         showToast(text.saved);
-        if (isNew) router.replace(`/project/${id}`);
+        tellAdded(id);
+        if (isNew && !start.then) router.replace(`/project/${id}`);
         else router.back();
       },
     );
@@ -111,47 +115,58 @@ function Form({ data, start }: { data: ProjectFormData; start: Start }) {
   return (
     <Screen header={<TopBar title={isNew ? words.title : words.edit} note={isNew ? undefined : opened.form.name} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onPress={save} />}>
       <LeaveGuard when={JSON.stringify(form) !== JSON.stringify(first) && !saving.busy} />
+      {isNew && !form.quotationId && fits.length > 0 && (
+        <List rows={fits.slice(0, 3).map((one) => ({ key: one.id, icon: HandshakeIcon, title: words.accepted(one.customer, one.number, rupees(one.amount)), note: words.useIt, noteColor: colors.primaryText, onPress: () => setForm(fill(form, one.id)) }))} />
+      )}
       <Group>
         <Field {...field('name')} placeholder={words.example} autoCapitalize="words" />
-        <Select
-          label={words.customer}
-          placeholder={words.noCustomer}
-          add={{ title: words.addCustomer, onPress: () => addName('customer', newCustomer.watch) }}
-          options={[{ value: '', title: words.noCustomer }, ...customers.map((one) => ({ value: one.id, title: one.name, note: one.phone }))]}
-          value={form.customerId}
-          onChange={(customerId) => {
-            newCustomer.stop();
-            set({ customerId, quotationId: linked || quotation?.customerId === customerId ? form.quotationId : '' });
-          }}
-        />
+        {/* Each buyer of a flat comes with a booking */}
+        {(!develops || form.customerId !== '') && (
+          <Select
+            label={words.customer}
+            placeholder={words.noCustomer}
+            add={{ title: words.addCustomer, onPress: addName('customer', newCustomer.watch) }}
+            options={[{ value: '', title: words.noCustomer }, ...customers.map((one) => ({ value: one.id, title: one.name, note: one.phone }))]}
+            value={form.customerId}
+            onChange={(customerId) => {
+              newCustomer.stop();
+              set({ customerId, quotationId: linked || quotation?.customerId === customerId ? form.quotationId : '' });
+            }}
+          />
+        )}
         <Select label={words.category} placeholder={words.needCategory} options={types.map((one) => ({ value: one.id, title: one.name }))} value={form.typeId} onChange={(typeId) => set({ typeId })} />
         {(models.length > 1 || !form.model) && <Select label={words.model} placeholder={words.needModel} options={models.map((value) => ({ value, title: words.models[value] }))} value={form.model} onChange={(model) => set({ model: model as ProjectForm['model'] })} />}
         {develops && <Choices label={words.arrangement} options={(['self', 'joint_development'] as const).map((value) => ({ value, title: words.arrangements[value] }))} value={form.arrangement} onChange={(arrangement) => set({ arrangement })} />}
         {!develops && <AmountInput label={supplies ? words.orderValue : words.amount} value={form.amount} onChange={(amount) => set({ amount })} />}
       </Group>
 
-      <Section title={text.moreDetails}>
-        <Group>
-          {joint && (
-            <Fold title={words.flats} shows={form.flats && form.builderFlats ? words.split(form.builderFlats, landownerFlats) : undefined} wrong={needFlats || wrongFlats || wrongLink}>
-              <Field label={words.allFlats} value={form.flats} onChangeText={(value) => set({ flats: digits(value) })} keyboardType="number-pad" />
-              <Field label={words.builderFlats} value={form.builderFlats} onChangeText={(value) => set({ builderFlats: digits(value) })} keyboardType="number-pad" error={wrongFlats ? words.wrongFlats : undefined} hint={form.flats && form.builderFlats && !wrongFlats ? `${words.landownerFlats}: ${landownerFlats}` : undefined} />
-              <Select
-                label={words.landowner}
-                placeholder={text.expense.choose}
-                add={{ title: text.people.add, onPress: () => addName('supplier', newLandowner.watch) }}
-                options={people.map((one) => ({ value: one.id, title: one.name, note: one.phone }))}
-                value={form.landownerId}
-                onChange={(landownerId) => {
-                  newLandowner.stop();
-                  set({ landownerId });
-                }}
-              />
+      {joint && (
+        <Section title={words.flats}>
+          <Group>
+            <Field label={words.allFlats} value={form.flats} onChangeText={(value) => set({ flats: digits(value) })} keyboardType="number-pad" />
+            <Field label={words.builderFlats} value={form.builderFlats} onChangeText={(value) => set({ builderFlats: digits(value) })} keyboardType="number-pad" error={wrongFlats ? words.wrongFlats : undefined} hint={form.flats && form.builderFlats && !wrongFlats ? `${words.landownerFlats}: ${landownerFlats}` : undefined} />
+            <Select
+              label={words.landowner}
+              placeholder={text.expense.choose}
+              add={{ title: text.people.add, onPress: addName('landowner', newLandowner.watch) }}
+              options={people.map((one) => ({ value: one.id, title: one.name, note: one.phone }))}
+              value={form.landownerId}
+              onChange={(landownerId) => {
+                newLandowner.stop();
+                set({ landownerId });
+              }}
+            />
+            <Fold title={words.jda} shows={form.jdaNumber} wrong={wrongLink}>
               <Field {...field('jdaNumber')} />
               <Field {...field('jdaLink')} placeholder="https://" autoCapitalize="none" autoCorrect={false} keyboardType="url" error={wrongLink ? words.wrongLink : undefined} />
               <DayField label={words.jdaDate} value={form.jdaDate} onChange={(jdaDate) => set({ jdaDate })} optional />
             </Fold>
-          )}
+          </Group>
+        </Section>
+      )}
+
+      <Section title={text.moreDetails}>
+        <Group>
           <Fold title={words.dates} shows={form.start || form.end ? words.dateRange(day(form.start), day(form.end)) : undefined} wrong={wrongDates}>
             <DayField label={words.start} value={form.start} onChange={(value) => set({ start: value })} optional />
             <DayField label={words.end} value={form.end} onChange={(end) => set({ end })} error={wrongDates ? words.wrongDates : undefined} optional />

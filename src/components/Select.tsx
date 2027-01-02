@@ -1,19 +1,35 @@
 import { useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
+import { Field } from '@/components/Field';
 import { inGroup, useInGroup } from '@/components/Group';
 import { Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
+import { text } from '@/en';
 import { CaretDownIcon, CheckIcon, PlusIcon } from '@/icons';
 import { colors, radius, space } from '@/theme';
 
-type Props = { label: string; placeholder?: string; options: { value: string; title: string; note?: string }[]; value?: string; onChange: (value: string) => void; add?: { title: string; onPress: () => void } };
+type Props = { label: string; placeholder?: string; options: { value: string; title: string; note?: string }[]; value?: string; onChange: (value: string) => void; add?: { title: string; onPress: (typed: string) => void } };
 
-// Pick one from a longer list, which opens from the bottom. add is for a name that is not in it yet.
+const long = 8; // more than this needs a search box
+
+// Pick one from a longer list, which opens from the bottom. add is for a name that is not in it yet, and gets what was typed.
+// With nothing to pick, a tap opens the page to add one.
 export function Select({ label, placeholder = '', options, value, onChange, add }: Props) {
   const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
   const joined = useInGroup();
   const chosen = options.find((one) => one.value === value);
+  const search = typed.trim().toLowerCase();
+  const found = search ? options.filter((one) => one.value !== '' && `${one.title} ${one.note ?? ''}`.toLowerCase().includes(search)) : options;
+  const close = () => {
+    setOpen(false);
+    setTyped('');
+  };
+  const addNew = () => {
+    close();
+    add?.onPress(typed.trim());
+  };
   return (
     <View style={!joined && { gap: space.s }}>
       {!joined && <Text size="strong">{label}</Text>}
@@ -22,7 +38,8 @@ export function Select({ label, placeholder = '', options, value, onChange, add 
         accessibilityLabel={`${label}: ${chosen?.title ?? placeholder}`}
         onPress={() => {
           Keyboard.dismiss();
-          setOpen(true);
+          if (add && !options.some((one) => one.value !== '')) addNew();
+          else setOpen(true);
         }}
         style={({ pressed }) => [joined ? inGroup.row : styles.field, joined && pressed && inGroup.focused]}
       >
@@ -38,15 +55,25 @@ export function Select({ label, placeholder = '', options, value, onChange, add 
         </View>
         <CaretDownIcon size={20} color={colors.muted} />
       </Pressable>
-      <Sheet title={label} open={open} close={() => setOpen(false)}>
-        <ScrollView style={{ maxHeight: 400 }}>
-          {options.map((one) => (
+      <Sheet title={label} open={open} close={close}>
+        {options.length > long && (
+          <View style={{ paddingVertical: space.s }}>
+            <Field label={text.search} placeholder={text.searchExample} value={typed} onChangeText={setTyped} autoCorrect={false} />
+          </View>
+        )}
+        <ScrollView style={{ maxHeight: 400, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+          {found.length === 0 && (
+            <Text color={colors.muted} style={{ paddingVertical: space.m }}>
+              {text.notFound(typed.trim())}
+            </Text>
+          )}
+          {found.map((one) => (
             <Pressable
               key={one.value}
               accessibilityRole="radio"
               accessibilityState={{ checked: one.value === value }}
               onPress={() => {
-                setOpen(false);
+                close();
                 onChange(one.value);
               }}
               style={({ pressed }) => [styles.option, pressed && { backgroundColor: colors.soft }]}
@@ -65,13 +92,10 @@ export function Select({ label, placeholder = '', options, value, onChange, add 
         </ScrollView>
         {add && (
           <Button
-            title={add.title}
+            title={search && !found.some((one) => one.title.toLowerCase() === search) ? text.addTyped(typed.trim()) : add.title}
             kind="outline"
             icon={PlusIcon}
-            onPress={() => {
-              setOpen(false);
-              add.onPress();
-            }}
+            onPress={addNew}
           />
         )}
       </Sheet>

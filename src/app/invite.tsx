@@ -79,14 +79,19 @@ export default function InvitePage() {
                 setTyped(undefined);
                 setPicked(id);
               }}
-              add={{
-                title: kind === 'investor' ? words.addInvestor : words.addCustomer,
-                onPress: () => {
-                  setTyped(undefined);
-                  added.watch();
-                  router.push(`/new-person?type=${kind}`);
-                },
-              }}
+              add={
+                // A buyer comes with a booking
+                kind === 'investor'
+                  ? {
+                      title: words.addInvestor,
+                      onPress: (name) => {
+                        setTyped(undefined);
+                        added.watch();
+                        router.push(`/new-person?type=investor&name=${encodeURIComponent(name)}`);
+                      },
+                    }
+                  : { title: words.bookFlat, onPress: () => router.push(`/new-booking?project=${project}`) }
+              }
             />
           )}
           {one && <Field label={words.email} value={email} onChangeText={setTyped} hint={words.emailNote} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />}

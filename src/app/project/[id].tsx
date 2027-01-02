@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { getPhotos, type Photo, sharePhoto } from '@/api/photos';
+import { getFlats } from '@/api/flats';
 import { getPlan, type Plan } from '@/api/plan';
 import { getListed, getProject, type Project, setStatus } from '@/api/projects';
 import { Budget } from '@/components/Budget';
@@ -21,17 +22,20 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees } from '@/format';
-import { BuildingsIcon, ClockCounterClockwiseIcon, FileTextIcon, HandCoinsIcon, HandshakeIcon, ListIcon, PackageIcon, PauseIcon, PencilSimpleIcon, PlayIcon, ProhibitIcon, UsersThreeIcon, WhatsappLogoIcon } from '@/icons';
+import { BuildingsIcon, ClockCounterClockwiseIcon, FileTextIcon, HandCoinsIcon, HandshakeIcon, ListIcon, PackageIcon, PauseIcon, PencilSimpleIcon, PlayIcon, ProhibitIcon, UserIcon, UsersThreeIcon, WhatsappLogoIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 import { showToast } from '@/toast';
 import { useSave } from '@/useSave';
 import { useLoad } from '@/useLoad';
 
 const words = text.projectPage;
-type Page = [Project, Photo[], Plan];
+type Page = [Project, Photo[], Plan, flats?: number];
 const noPlan: Plan = { stages: [], nextSteps: [] };
 
-const getPage = (id: string): Promise<Page> => Promise.all([getProject(id), getPhotos(id), getPlan(id).catch(() => noPlan)]);
+async function getPage(id: string): Promise<Page> {
+  const [project, photos, plan] = await Promise.all([getProject(id), getPhotos(id), getPlan(id).catch(() => noPlan)]);
+  return [project, photos, plan, project.model === 'property_development' ? (await getFlats(id)).length : undefined];
+}
 const getFirst = (id: string): Page | undefined => {
   const listed = getListed(id);
   return listed && [listed, [], noPlan];
@@ -44,7 +48,7 @@ export default function ProjectPage() {
   const changing = useSave();
   const [sharedId, setSharedId] = useState('');
   if (!data || failed) return <Loading failed={failed} retry={load} />;
-  const [project, photos, plan] = data;
+  const [project, photos, plan, flats] = data;
   const share = (photo: Photo) => {
     setSharedId(photo.id);
     sharing.run(
@@ -88,11 +92,14 @@ export default function ProjectPage() {
     });
   }
   const sells = project.model === 'property_development'; // flats, each with its own buyer
+  const over = project.status === 'cancelled'; // only to look at
+  // What has to come before any money
+  const first = over || project.status === 'completed' ? undefined : !sells && !project.customerId ? { title: words.needCustomer, note: words.needCustomerNote, icon: UserIcon, onPress: edit } : flats === 0 ? { title: words.needFlats, note: words.needFlatsNote, icon: BuildingsIcon, onPress: () => router.push(`/new-flat?project=${id}`) } : undefined;
   return (
     <Screen
       pull={pull}
-      header={<TopBar title={project.name} note={[project.status === 'on_hold' && text.projectStatus.on_hold, project.customer, project.place].filter(Boolean).join(', ')} right={<Menu items={items} />} />}
-      footer={
+      header={<TopBar title={project.name} note={[project.status === 'on_hold' && text.projectStatus.on_hold, project.customer, project.place].filter(Boolean).join(', ')} right={over ? undefined : <Menu items={items} />} />}
+      footer={over ? undefined :
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
             <Button title={words.addExpense} kind="outline" onPress={() => router.push(`/add-expense?project=${id}`)} />
@@ -110,6 +117,8 @@ export default function ProjectPage() {
           {changing.problem}
         </Text>
       )}
+      {over && <Text color={colors.red}>{words.isCancelled}</Text>}
+      {first && <List rows={[{ key: 'first', ...first, noteColor: colors.primaryText }]} />}
       <View style={styles.money}>
         <Money title={words.contract} amount={project.contract} />
         <Money title={words.toCollect} amount={project.toCollect} color={colors.amber} />
@@ -122,16 +131,16 @@ export default function ProjectPage() {
         </View>
       )}
 
-      {plan.nextSteps.length > 0 && <NextSteps steps={plan.nextSteps} projectId={id} reload={load} />}
-      {plan.stages.length > 0 && <PaymentPlan payments={plan.stages} projectId={id} />}
+      {!over && plan.nextSteps.length > 0 && <NextSteps steps={plan.nextSteps} projectId={id} reload={load} />}
+      {!over && plan.stages.length > 0 && <PaymentPlan payments={plan.stages} projectId={id} />}
 
       <List
         rows={[
           ...(sells ? [{ key: 'flats', title: text.flats.title, note: text.flats.note, icon: BuildingsIcon, onPress: () => router.push(`/flats?project=${id}&name=${name}`) }] : []),
           ...(project.model === 'material_supply' ? [{ key: 'orders', title: text.orders.title, note: text.orders.note, icon: PackageIcon, onPress: () => router.push(`/orders?project=${id}&name=${name}`) }] : []),
-          { key: 'details', title: words.details, note: words.detailsNote, icon: ListIcon, onPress: edit },
-          ...(project.customerId ? [{ key: 'weekly', title: text.weekly.title, note: words.weeklyNote, icon: WhatsappLogoIcon, onPress: () => router.push(`/weekly?project=${id}`) }] : []),
-          ...(project.customerId ? [{ key: 'extra', title: text.extra.title, note: words.extraNote, icon: HandshakeIcon, onPress: () => router.push(`/extra?project=${id}`) }] : []),
+          ...(over ? [] : [{ key: 'details', title: words.details, note: words.detailsNote, icon: ListIcon, onPress: edit }]),
+          ...(project.customerId && !over ? [{ key: 'weekly', title: text.weekly.title, note: words.weeklyNote, icon: WhatsappLogoIcon, onPress: () => router.push(`/weekly?project=${id}`) }] : []),
+          ...(project.customerId && !over ? [{ key: 'extra', title: text.extra.title, note: words.extraNote, icon: HandshakeIcon, onPress: () => router.push(`/extra?project=${id}`) }] : []),
           { key: 'documents', title: text.documents.title, note: words.documentsNote, icon: FileTextIcon, onPress: () => router.push(`/documents?project=${id}&name=${name}`) },
           { key: 'investors', title: text.investors.title, note: text.investors.note, icon: HandCoinsIcon, onPress: () => router.push(`/project-investors?project=${id}&name=${name}`) },
           { key: 'access', title: text.access.title, note: text.access.note, icon: UsersThreeIcon, onPress: () => router.push(`/access?project=${id}`) },
@@ -139,17 +148,17 @@ export default function ProjectPage() {
         ]}
       />
 
-      <Section title={words.stages} link={text.stage.add} onLink={() => router.push(`/new-stage?project=${id}`)}>
+      <Section title={words.stages} link={over ? undefined : text.stage.add} onLink={() => router.push(`/new-stage?project=${id}`)}>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
             <ProgressBar percent={project.percent} />
           </View>
           <Text size="small">{text.percentDone(project.percent)}</Text>
         </View>
-        {project.stages.length > 0 && <StageList stages={project.stages} onPress={(stage) => router.push(`/new-stage?project=${id}&edit=${stage}`)} />}
+        {project.stages.length > 0 && <StageList stages={project.stages} onPress={over ? undefined : (stage) => router.push(`/new-stage?project=${id}&edit=${stage}`)} />}
       </Section>
 
-      <Section title={words.photos} link={words.addPhoto} onLink={() => router.push(`/photo?project=${id}`)}>
+      <Section title={words.photos} link={over ? undefined : words.addPhoto} onLink={() => router.push(`/photo?project=${id}`)}>
         <View style={{ gap: space.m }}>
           {photos.length === 0 && !partial && <Nothing title={words.noPhotos} />}
           {sharing.problem !== '' && (

@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { getCompany } from '@/api/company';
 import { answerExtra, type Extra, getExtras } from '@/api/extra';
-import { getPayingCustomers } from '@/api/people';
+import { getBillingCustomers } from '@/api/people';
 import { getProject } from '@/api/projects';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
@@ -33,7 +33,7 @@ const answerLine = ({ status, decidedAt, decidedBy, decidedByCustomer }: Extra) 
 // Work that was not in the quotation, and the customer's yes or no
 export default function ExtraWork() {
   const { project: projectId } = useLocalSearchParams<{ project: string }>();
-  const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getExtras(projectId), getProject(projectId), getPayingCustomers(), getCompany()]), [projectId]));
+  const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getExtras(projectId), getProject(projectId), getBillingCustomers(), getCompany()]), [projectId]));
   const [chosen, setChosen] = useState<Extra>();
   if (!data || failed) return <Loading failed={failed} retry={load} title={words.title} look="list" />;
   const [list, project, customers, company] = data;

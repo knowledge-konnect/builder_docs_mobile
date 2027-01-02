@@ -8,7 +8,6 @@ import { FullAmount } from '@/components/FullAmount';
 import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
-import { Nothing } from '@/components/Nothing';
 import { PaidByChoices } from '@/components/PaidByChoices';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
@@ -18,6 +17,7 @@ import { today } from '@/dates';
 import { text } from '@/en';
 import { rupees } from '@/format';
 import { showToast } from '@/toast';
+import { useAdded } from '@/useAdded';
 import { useLoad } from '@/useLoad';
 import { useSave } from '@/useSave';
 
@@ -30,22 +30,17 @@ export default function PaymentReceived() {
   const title = edit ? words.edit : words.title;
   if (!data || failed) return <Loading failed={failed} retry={load} title={title} />;
   const [payers, receipt] = data;
-  if (!payers.length) {
-    return (
-      <Screen header={<TopBar title={title} />}>
-        <Nothing picture title={words.nobody} />
-      </Screen>
-    );
-  }
   // With more than one buyer in a project, the person has to choose who paid
   const near = payers.filter((one) => one.id === from || (one.projectId === from && (!customer || one.customerId === customer)));
-  const payerId = from ? (near.length === 1 ? near[0].id : '') : payers[0].id;
+  const payerId = from ? (near.length === 1 ? near[0].id : '') : (payers[0]?.id ?? '');
   return <Form payers={payers} first={receipt?.form ?? { payerId, amount: null, paidBy: 'upi', date: today(), reference: '', note: '', number: '' }} id={edit} />;
 }
 
 function Form({ payers, first, id }: { payers: Payer[]; first: PaymentForm; id?: string }) {
   const [before] = useState(first);
-  const [form, setForm] = useState(first);
+  const [typed, setForm] = useState(first);
+  const newCustomer = useAdded(payers.flatMap((one) => one.contactId ?? []));
+  const form = { ...typed, payerId: payers.find((one) => newCustomer.added && one.contactId === newCustomer.added)?.id ?? typed.payerId };
   const set = (change: Partial<PaymentForm>) => setForm({ ...form, ...change });
   const saving = useSave();
   const payer = payers.find((one) => one.id === form.payerId);
@@ -67,7 +62,24 @@ function Form({ payers, first, id }: { payers: Payer[]; first: PaymentForm; id?:
       <AmountInput label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
       {!id && payer && <FullAmount title={payer.name} note={payer.amount ? words.toCollect(rupees(payer.amount)) : words.nothingToCollect} onPress={payer.amount ? () => set({ amount: payer.amount }) : undefined} />}
       <Group>
-        <Select label={words.from} placeholder={words.needFrom} options={payers.map(payerOption)} value={form.payerId} onChange={(payerId) => set({ payerId, ...(!id && { amount: null }) })} />
+        <Select
+          label={words.from}
+          placeholder={words.needFrom}
+          options={payers.map(payerOption)}
+          value={form.payerId}
+          onChange={(payerId) => {
+            newCustomer.stop();
+            set({ payerId, ...(!id && { amount: null }) });
+          }}
+          add={{
+            title: words.addCustomer,
+            onPress: (name) => {
+              setForm(form);
+              newCustomer.watch();
+              router.push(`/new-person?type=customer&name=${encodeURIComponent(name)}`);
+            },
+          }}
+        />
         <PaidByChoices label={words.how} value={form.paidBy} onChange={(paidBy) => set({ paidBy })} />
         <DayField label={text.date} value={form.date} onChange={(date) => set({ date })} {...paidDays()} />
         <Fold title={words.more} shows={[form.reference, form.note].filter(Boolean).join(', ')}>

@@ -36,7 +36,7 @@ export default function PaySupplier() {
   if (!bill) {
     return (
       <Screen header={header}>
-        <Nothing picture title={words.nothing} />
+        <Nothing picture title={words.nothing} add={{ title: words.addBill, onPress: () => router.push('/add-expense?bill=1') }} />
       </Screen>
     );
   }

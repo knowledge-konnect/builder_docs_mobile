@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { OutOfGroup } from '@/components/Group';
 import { IconButton } from '@/components/IconButton';
 import { Text } from '@/components/Text';
 import { text } from '@/en';
@@ -20,7 +21,7 @@ export function Sheet({ title, open, close, children }: PropsWithChildren<{ titl
             </Text>
             <IconButton icon={XIcon} label={text.close} onPress={close} />
           </View>
-          {children}
+          <OutOfGroup>{children}</OutOfGroup>
         </SafeAreaView>
       </KeyboardAvoidingView>
     </Modal>

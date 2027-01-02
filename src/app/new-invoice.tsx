@@ -11,7 +11,6 @@ import { Field } from '@/components/Field';
 import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
-import { Nothing } from '@/components/Nothing';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
 import { Select } from '@/components/Select';
@@ -22,6 +21,7 @@ import { text } from '@/en';
 import { rupees } from '@/format';
 import { colors } from '@/theme';
 import { showToast } from '@/toast';
+import { useAdded } from '@/useAdded';
 import { useLoad } from '@/useLoad';
 import { useSave } from '@/useSave';
 
@@ -33,29 +33,25 @@ export default function NewInvoice() {
   const { data, failed, load } = useLoad(useCallback(() => getInvoiceForm(edit, from), [edit, from]));
   const title = edit ? words.edit : words.add;
   if (!data || failed) return <Loading failed={failed} retry={load} title={title} />;
-  if (!data.payers.length) {
-    return (
-      <Screen header={<TopBar title={title} />}>
-        <Nothing picture title={words.nobody} />
-      </Screen>
-    );
-  }
   return <Form data={data} />;
 }
 
 function Form({ data }: { data: InvoiceData }) {
   const [opened] = useState(data);
-  const { id, form: before, payers, fixed, gst } = opened;
-  const [form, setForm] = useState(before);
+  const { id, form: before, fixed, gst } = opened;
+  const { payers } = data; // it can load again, after a customer is added
+  const [typed, setForm] = useState(before);
+  const newCustomer = useAdded(payers.flatMap((one) => one.contactId ?? []));
+  const form = { ...typed, payerId: payers.find((one) => newCustomer.added && one.contactId === newCustomer.added)?.id ?? typed.payerId };
   const set = (change: Partial<InvoiceForm>) => setForm({ ...form, ...change });
   const saving = useSave();
   const drafting = useSave();
   const wrongDue = form.dueOn !== '' && form.dueOn < form.date;
   const wrongPlace = gst && !/^\d{2}$/.test(form.place);
-  const missing = !form.amount ? text.needAmount : wrongDue ? words.wrongDue : wrongPlace && words.needPlace;
+  const missing = !form.amount ? text.needAmount : !form.payerId ? words.needCustomer : wrongDue ? words.wrongDue : wrongPlace && words.needPlace;
   const save = (draft: boolean) =>
     (draft ? drafting : saving).run(
-      () => saveInvoice(form, opened, draft),
+      () => saveInvoice(form, { ...opened, payers }, draft),
       (saved) => {
         showToast(text.saved);
         if (id) router.back();
@@ -84,7 +80,24 @@ function Form({ data }: { data: InvoiceData }) {
         <AmountInput label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
       )}
       <Group>
-        <Select label={words.from} options={payers.map(payerOption)} value={form.payerId} onChange={(payerId) => set({ payerId })} />
+        <Select
+          label={words.from}
+          placeholder={words.needCustomer}
+          options={payers.map(payerOption)}
+          value={form.payerId}
+          onChange={(payerId) => {
+            newCustomer.stop();
+            set({ payerId });
+          }}
+          add={{
+            title: text.payment.addCustomer,
+            onPress: (name) => {
+              setForm(form);
+              newCustomer.watch();
+              router.push(`/new-person?type=customer&name=${encodeURIComponent(name)}`);
+            },
+          }}
+        />
         {!fixed && <Field label={words.work} placeholder={words.workExample} value={form.work} onChangeText={(work) => set({ work })} maxLength={300} />}
         <DayField label={words.date} value={form.date} onChange={(date) => set({ date })} {...paidDays()} />
         <DayField label={words.dueOn} value={form.dueOn} onChange={(dueOn) => set({ dueOn })} quick={[7, 15, 30].map((days) => ({ title: text.expense.days(days), day: addDays(form.date, days) }))} error={wrongDue ? words.wrongDue : undefined} optional />

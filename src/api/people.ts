@@ -4,7 +4,7 @@ import { text } from '@/en';
 
 export type Person = { id: string; name: string; place: string; phone: string };
 
-type Row = { id: string; name: string; mobile: string | null; email?: string | null; city: string | null; party_id?: string | null; is_customer?: boolean };
+type Row = { id: string; name: string; mobile: string | null; email?: string | null; city: string | null; party_id?: string | null; is_customer?: boolean; is_supplier?: boolean; is_investor?: boolean; is_active?: boolean };
 
 // 10 digits, from any way it was typed: +91 90000 00001
 export const phoneOf = (mobile?: string | null) => (mobile ?? '').replace(/\D/g, '').slice(-10);
@@ -29,7 +29,17 @@ export const getAllContacts = async () => (await get<{ parties: Row[] }>('/parti
 
 // GET /api/customers: the customers of projects, invoices and receipts
 export const getBillingCustomers = async () => (await get<{ customers: Row[] }>('/customers')).customers.map((row) => ({ ...toPerson(row), contactId: row.party_id ?? '' }));
-export const getPayingCustomers = async () => (await get<{ customers: Row[] }>('/customers')).customers.map(toPerson);
+
+// Customers without a billing record: no project, invoice or payment uses them yet
+export async function getNewCustomers() {
+  const [contacts, billing] = await Promise.all([getCustomers(), getBillingCustomers()]);
+  return contacts.filter((one) => !billing.some((row) => row.contactId === one.id || row.id === one.id || (!row.contactId && one.phone !== '' && row.phone === one.phone)));
+}
+
+// Names that are hidden from the lists and forms
+export const getHidden = async (type: PersonType) => (await get<{ parties: Row[] }>(`/parties?type=${type}`)).parties.filter((one) => one.is_active === false).map(toPerson).sort(byName);
+export const getIsHidden = async (id: string) => (await get<{ party: Row }>(`/parties/${id}`)).party.is_active === false;
+export const setHidden = (id: string, hidden: boolean) => put<void>(`/parties/${id}`, { is_active: !hidden });
 
 export type PersonType = 'customer' | 'supplier' | 'investor';
 
@@ -70,8 +80,35 @@ const toBody = (form: PersonForm) => ({
   notes: form.notes.trim() || null,
 });
 
+// A landowner is a contact without a role of its own
+export type NewType = PersonType | 'landowner';
+const roles = { customer: 'is_customer', supplier: 'is_supplier', investor: 'is_investor' } as const;
+
+export type Saved = { by: 'name' | 'phone'; id: string; name: string; phone: string; row: Row };
+
+// A name that is saved already. The API does not take the same name twice. Two people can share a mobile number, so that is only a question.
+export async function findSaved(form: PersonForm): Promise<Saved | undefined> {
+  const { parties } = await get<{ parties: Row[] }>('/parties');
+  const plain = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+  const named = parties.find((one) => plain(one.name) === plain(form.name));
+  const row = named ?? (form.phone ? parties.find((one) => phoneOf(one.mobile) === form.phone) : undefined);
+  return row && { by: named ? 'name' : 'phone', id: row.id, name: row.name, phone: phoneOf(row.mobile), row };
+}
+
+// The same person for one more thing, like a supplier who is a customer now. Gives the contact's id.
+export async function addRole({ id, phone, row }: Saved, type: NewType, typedPhone: string) {
+  const role = type === 'landowner' ? undefined : roles[type];
+  const body = {
+    ...(role && !row[role] && { is_customer: !!row.is_customer, is_supplier: !!row.is_supplier, is_investor: !!row.is_investor, [role]: true }),
+    ...(row.is_active === false && { is_active: true }),
+    ...(!phone && typedPhone && { mobile: typedPhone }),
+  };
+  if (Object.keys(body).length) await put<void>(`/parties/${id}`, body);
+  return id;
+}
+
 // POST /api/parties. Gives the contact's id.
-export const addPerson = async (type: PersonType, form: PersonForm) => (await post<{ party: Row }>('/parties', { ...toBody(form), is_customer: type === 'customer', is_supplier: type === 'supplier', is_investor: type === 'investor' })).party.id;
+export const addPerson = async (type: NewType, form: PersonForm) => (await post<{ party: Row }>('/parties', { ...toBody(form), is_customer: type === 'customer', is_supplier: type === 'supplier', is_investor: type === 'investor' })).party.id;
 
 // PUT /api/parties/{id}, with what was changed. The API changes the same details on this customer's invoices and quotations.
 export const savePerson = (id: string, before: PersonForm, now: PersonForm) => put<void>(`/parties/${id}`, changes(toBody(before), toBody(now)));
