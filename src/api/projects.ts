@@ -9,7 +9,7 @@ import { getSaved } from '@/saved';
 export type Stage = { id: string; name: string; state: 'done' | 'now' | 'next' | 'hold' | 'skip' };
 export type ProjectStatus = 'in_progress' | 'planned' | 'on_hold' | 'completed';
 export type Work = { id: string; name: string; place: string; status: ProjectStatus; percent: number; stages: Stage[] };
-export type Project = Work & { customer: string; customerId: string; contract: number; received: number; spent: number; toCollect: number; budget?: number; model?: BusinessModel | null };
+export type Project = Work & { customer: string; customerId: string; contract: number; received: number; spent: number; toCollect: number; budget?: number; model?: BusinessModel | null; joint?: boolean };
 
 type StageRow = { id: string; name: string; status: StageStatus };
 export type StageStatus = 'pending' | 'in_progress' | 'completed' | 'on_hold' | 'skipped';
@@ -24,6 +24,7 @@ type ProjectRow = {
   customers: { name: string; city: string | null } | null;
   budget_amount: number | null;
   business_model: BusinessModel | null;
+  development_arrangement: 'self' | 'joint_development' | null;
 };
 type Dashboard = { dashboard: { projectSummaries: { projectId: string; collected: number; expenses: number; netOutstanding: number }[] } };
 
@@ -69,6 +70,7 @@ export async function getProjects(): Promise<Project[]> {
         toCollect: total?.netOutstanding ?? 0,
         budget: Number(one.budget_amount ?? 0),
         model: one.business_model,
+        joint: one.development_arrangement === 'joint_development',
       };
     });
 }
@@ -133,7 +135,6 @@ type FullRow = ProjectRow & {
   updated_at: string;
   source_document_id: string | null;
   project_type_id: string | null;
-  development_arrangement: ProjectForm['arrangement'] | null;
   description: string | null;
   start_date: string | null;
   expected_end_date: string | null;

@@ -1,4 +1,5 @@
 import { get, put, remove, saveMoney } from '@/api/client';
+import { getBuyers } from '@/api/flats';
 import { getPayingCustomers, getSuppliers, phoneOf } from '@/api/people';
 import { getProjects } from '@/api/projects';
 import { changes } from '@/changes';
@@ -11,9 +12,16 @@ export type PaidBy = 'cash' | 'upi' | 'bank_transfer' | 'cheque';
 export type Due = { id: string; name: string; phone: string; project: string; amount: number; dueOn?: string; contactId?: string };
 const byDay = (a: Due, b: Due) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999');
 
-// Who can pay: each project's customer, customers with an invoice that is not for a project, and customers without a project.
+// Who can pay: each project's customer, each buyer of a flat, customers with an invoice that is not for a project, and customers without a project.
 // amount is what is pending, and advance what was paid above it.
-export type Payer = Due & { customerId: string; projectId?: string; advance: number };
+export type Payer = Due & { customerId: string; projectId?: string; advance: number; buyer?: boolean };
+
+// A project has one customer, so its name comes first. A project with flats has many buyers, so there the buyer does.
+export const payerOption = ({ id, name, project, projectId, buyer }: Payer) => (projectId && !buyer ? { value: id, title: project, note: name } : { value: id, title: name, note: project });
+
+// The payer of a payment or an invoice
+export const findPayer = (payers: Payer[], projectId: string | null, customerId: string | null) =>
+  payers.find((one) => (one.projectId ?? null) === projectId && one.customerId === customerId) ?? payers.find((one) => !!projectId && one.id === projectId);
 
 type Invoice = { status: string; project_id: string | null; customer_id: string; due_date: string | null; outstanding_amount: number };
 type ReceiptRow = {
@@ -33,16 +41,18 @@ type ReceiptRow = {
   customer: { name: string; mobile: string | null } | null;
 };
 
-const payerId = (projectId: string | null, customerId: string | null) => projectId ?? customerId;
-
 // GET /api/invoices and /api/receipts. A payment that is not matched to an invoice yet pays the oldest one first.
 export async function getPayers(): Promise<Payer[]> {
   const [projects, customers, { invoices }, { receipts }] = await Promise.all([getProjects(), getPayingCustomers(), get<{ invoices: Invoice[] }>('/invoices'), get<{ receipts: ReceiptRow[] }>('/receipts')]);
+  const flats = projects.filter((one) => one.model === 'property_development');
+  const buyers = flats.length ? await getBuyers() : [];
+  const withFlats = new Set(flats.map((one) => one.id));
+  const payerId = (projectId: string | null, customerId: string | null) => (projectId && withFlats.has(projectId) ? `${projectId}_${customerId}` : (projectId ?? customerId));
   const unpaid = invoices.filter((one) => one.status === 'Issued' && one.outstanding_amount > 0).sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'));
   const people = new Map(customers.map((one) => [one.id, one]));
 
   const payer = (customerId: string, project: string, projectId?: string): Payer => {
-    const id = projectId ?? customerId;
+    const id = payerId(projectId ?? null, customerId) ?? customerId;
     let advance = receipts.filter((one) => !one.voidedAt && payerId(one.projectId, one.customerId) === id).reduce((sum, one) => sum + one.unallocatedAmount, 0);
     let amount = 0;
     let dueOn: string | undefined;
@@ -53,13 +63,23 @@ export async function getPayers(): Promise<Payer[]> {
       amount += left;
     }
     const person = people.get(customerId);
-    return { id, customerId, projectId, name: person?.name ?? '', phone: person?.phone ?? '', project, amount, advance, dueOn };
+    return { id, customerId, projectId, buyer: withFlats.has(projectId ?? ''), name: person?.name ?? '', phone: person?.phone ?? '', project, amount, advance, dueOn };
   };
 
-  const withProject = projects.filter((one) => one.customerId);
-  const busy = new Set(withProject.map((one) => one.customerId));
+  const withProject = projects.filter((one) => one.customerId && !withFlats.has(one.id));
+  // Each buyer once for a project, with all of their flats. Someone with an invoice but no booking any more still has to pay it.
+  const sold = new Map<string, { customerId: string; projectId: string; numbers: string[] }>();
+  for (const one of [...buyers, ...unpaid.map((row) => ({ customerId: row.customer_id, projectId: row.project_id ?? '', flat: '' }))]) {
+    const project = flats.find((flat) => flat.id === one.projectId);
+    if (!project || !one.customerId) continue;
+    const key = `${one.projectId}_${one.customerId}`;
+    const numbers = sold.get(key)?.numbers ?? [];
+    sold.set(key, { customerId: one.customerId, projectId: one.projectId, numbers: one.flat && !numbers.includes(one.flat) ? [...numbers, one.flat] : numbers });
+  }
+  const sales = [...sold.values()].map((one) => payer(one.customerId, [flats.find((flat) => flat.id === one.projectId)?.name, one.numbers.length > 0 && text.flats.flat(one.numbers.join(', '))].filter(Boolean).join(', '), one.projectId));
+  const busy = new Set([...withProject, ...sales].map((one) => one.customerId));
   const withoutProject = [...new Set([...unpaid.filter((one) => !one.project_id).map((one) => one.customer_id), ...customers.map((one) => one.id).filter((id) => !busy.has(id))])];
-  return [...withProject.map((one) => payer(one.customerId, one.name, one.id)), ...withoutProject.map((id) => payer(id, text.noProject))];
+  return [...withProject.map((one) => payer(one.customerId, one.name, one.id)), ...sales, ...withoutProject.map((id) => payer(id, text.noProject))];
 }
 
 export type Advance = { id: string; amount: number };
@@ -121,7 +141,7 @@ export type Receipt = { customer: string; phone: string; project: string; amount
 // GET /api/receipts/{id}, with what is pending after it
 export async function getReceipt(id: string): Promise<Receipt> {
   const [{ receipt }, payers] = await Promise.all([get<{ receipt: ReceiptRow }>(`/receipts/${id}`), getPayers()]);
-  const payer = payers.find((one) => one.id === payerId(receipt.projectId, receipt.customerId));
+  const payer = findPayer(payers, receipt.projectId, receipt.customerId);
   const date = receipt.receivedDate.slice(0, 10);
   return {
     customer: receipt.customer?.name ?? '',

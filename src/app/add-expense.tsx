@@ -25,13 +25,14 @@ const words = text.expense;
 const dueDays = () => [7, 15, 30].map((days) => ({ title: words.days(days), day: addDays(today(), days) }));
 
 // An expense of a project, for now or to pay a supplier later. With edit, it changes the expense with that id.
+// From a purchase order it starts as the supplier's bill, with what is not billed yet.
 export default function AddExpense() {
-  const { project = '', edit } = useLocalSearchParams<{ project?: string; edit?: string }>();
+  const { project = '', edit, order, supplier = '', amount, note = '' } = useLocalSearchParams<{ project?: string; edit?: string; order?: string; supplier?: string; amount?: string; note?: string }>();
   const { data, failed, load } = useLoad(useCallback(() => Promise.all([getProjects(), getSuppliers(), getExpenseTypes(), edit ? getExpense(edit, project) : undefined]), [edit, project]));
   if (!data || failed) return <Loading failed={failed} retry={load} title={edit ? words.edit : words.title} />;
   const [projects, suppliers, types, expense] = data;
   const projectId = projects.some((one) => one.id === project) ? project : (projects[0]?.id ?? '');
-  const first = expense?.form ?? { projectId, type: '', amount: null, date: today(), bill: false, paid: true, supplierId: '', dueOn: '', paidTo: '', number: '', note: '' };
+  const first = expense?.form ?? { projectId, type: order && types.some((one) => one.name === 'Materials') ? 'Materials' : '', amount: Number(amount) || null, date: today(), bill: !!order, paid: true, supplierId: supplier, dueOn: order ? addDays(today(), 15) : '', paidTo: '', number: '', note, orderId: order };
   return <Form projects={projects} suppliers={suppliers} types={types} first={first} id={edit} supplierName={expense?.supplier} />;
 }
 
@@ -71,7 +72,7 @@ function Form({ projects, suppliers, types, first, id, supplierName }: Props) {
           <Select label={words.type} placeholder={words.choose} options={names.map((name) => ({ value: name, title: name }))} value={form.type} onChange={(type) => set({ type })} />
         )}
         {/* A project that is cancelled is not in the list */}
-        <Select label={text.project} options={projects.map(({ id: value, name }) => ({ value, title: name }))} value={form.projectId} onChange={(projectId) => set({ projectId })} />
+        <Select label={text.project} options={projects.map(({ id: value, name }) => ({ value, title: name }))} value={form.projectId} onChange={(projectId) => set({ projectId, orderId: undefined })} />
         {id ? (
           !before.bill && <Choices label={words.paid} options={[{ value: 'yes', title: words.yes }, { value: 'no', title: words.notPaid }]} value={form.paid ? 'yes' : 'no'} onChange={(value) => set({ paid: value === 'yes' })} />
         ) : (

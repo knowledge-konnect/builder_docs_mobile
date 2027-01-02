@@ -21,7 +21,7 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees } from '@/format';
-import { ClockCounterClockwiseIcon, FileTextIcon, HandCoinsIcon, HandshakeIcon, ListIcon, PauseIcon, PencilSimpleIcon, PlayIcon, ProhibitIcon, UsersThreeIcon, WhatsappLogoIcon } from '@/icons';
+import { BuildingsIcon, ClockCounterClockwiseIcon, FileTextIcon, HandCoinsIcon, HandshakeIcon, ListIcon, PackageIcon, PauseIcon, PencilSimpleIcon, PlayIcon, ProhibitIcon, UsersThreeIcon, WhatsappLogoIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 import { showToast } from '@/toast';
 import { useSave } from '@/useSave';
@@ -87,6 +87,7 @@ export default function ProjectPage() {
       },
     });
   }
+  const sells = project.model === 'property_development'; // flats, each with its own buyer
   return (
     <Screen
       pull={pull}
@@ -96,7 +97,7 @@ export default function ProjectPage() {
           <View style={{ flex: 1 }}>
             <Button title={words.addExpense} kind="outline" onPress={() => router.push(`/add-expense?project=${id}`)} />
           </View>
-          {project.customerId !== '' && (
+          {(project.customerId !== '' || sells) && (
             <View style={{ flex: 1 }}>
               <Button title={words.addPayment} onPress={() => router.push(`/payment?from=${id}`)} />
             </View>
@@ -126,6 +127,8 @@ export default function ProjectPage() {
 
       <List
         rows={[
+          ...(sells ? [{ key: 'flats', title: text.flats.title, note: text.flats.note, icon: BuildingsIcon, onPress: () => router.push(`/flats?project=${id}&name=${name}`) }] : []),
+          ...(project.model === 'material_supply' ? [{ key: 'orders', title: text.orders.title, note: text.orders.note, icon: PackageIcon, onPress: () => router.push(`/orders?project=${id}&name=${name}`) }] : []),
           { key: 'details', title: words.details, note: words.detailsNote, icon: ListIcon, onPress: edit },
           ...(project.customerId ? [{ key: 'weekly', title: text.weekly.title, note: words.weeklyNote, icon: WhatsappLogoIcon, onPress: () => router.push(`/weekly?project=${id}`) }] : []),
           ...(project.customerId ? [{ key: 'extra', title: text.extra.title, note: words.extraNote, icon: HandshakeIcon, onPress: () => router.push(`/extra?project=${id}`) }] : []),

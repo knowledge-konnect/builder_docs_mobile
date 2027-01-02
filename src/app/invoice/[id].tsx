@@ -74,7 +74,7 @@ export default function InvoicePage() {
                 }
               />
             )}
-            {one.left > 0 && <Button title={text.projectPage.addPayment} kind="outline" onPress={() => router.push(`/payment?from=${one.projectId || one.customerId}`)} />}
+            {one.left > 0 && <Button title={text.projectPage.addPayment} kind="outline" onPress={() => router.push(`/payment?from=${one.projectId || one.customerId}&customer=${one.customerId}`)} />}
           </View>
         )
       }
