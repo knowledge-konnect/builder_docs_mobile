@@ -1,6 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { getReport } from '@/api/reports';
+import { Budget } from '@/components/Budget';
 import { Loading } from '@/components/Loading';
 import { MonthBars } from '@/components/MonthBars';
 import { Nothing } from '@/components/Nothing';
@@ -32,7 +33,7 @@ export default function Reports() {
       <Section title={text.projects.title}>
         {data.projects.length === 0 && <Nothing title={text.work.none} />}
         <View style={{ gap: space.m }}>
-          {data.projects.map(({ id, name, received, spent, toCollect }) => (
+          {data.projects.map(({ id, name, received, spent, toCollect, budget }) => (
             <Pressable key={id} accessibilityRole="button" onPress={() => router.push(`/project/${id}`)} style={({ pressed }) => [styles.project, pressed && { backgroundColor: colors.soft }]}>
               <Text size="strong">{name}</Text>
               {received || spent || toCollect ? (
@@ -43,6 +44,11 @@ export default function Reports() {
                   {received !== spent && (
                     <View style={styles.result}>
                       <Line name={received < spent ? words.short : words.over} amount={Math.abs(received - spent)} color={received < spent ? colors.red : colors.green} />
+                    </View>
+                  )}
+                  {!!budget && (
+                    <View style={styles.result}>
+                      <Budget budget={budget} spent={spent} />
                     </View>
                   )}
                 </>

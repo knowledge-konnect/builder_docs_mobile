@@ -85,6 +85,7 @@ export default function WeeklyUpdate() {
             {data.canOpen ? words.onPage : words.notInvited}
           </Text>
         )}
+        {!data.canOpen && <Button title={words.invite} kind="small" onPress={() => router.push(`/invite?project=${project}&kind=customer`)} />}
       </Section>
     </Screen>
   );

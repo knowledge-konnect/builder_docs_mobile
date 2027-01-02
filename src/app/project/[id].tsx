@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { getPhotos, type Photo, sharePhoto } from '@/api/photos';
 import { getPlan, type Plan } from '@/api/plan';
 import { getListed, getProject, type Project, setStatus } from '@/api/projects';
+import { Budget } from '@/components/Budget';
 import { Button } from '@/components/Button';
 import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
@@ -20,7 +21,7 @@ import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
 import { rupees } from '@/format';
-import { ClockCounterClockwiseIcon, FileTextIcon, HandshakeIcon, ListIcon, PauseIcon, PencilSimpleIcon, PlayIcon, ProhibitIcon, WhatsappLogoIcon } from '@/icons';
+import { ClockCounterClockwiseIcon, FileTextIcon, HandCoinsIcon, HandshakeIcon, ListIcon, PauseIcon, PencilSimpleIcon, PlayIcon, ProhibitIcon, UsersThreeIcon, WhatsappLogoIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 import { showToast } from '@/toast';
 import { useSave } from '@/useSave';
@@ -114,6 +115,11 @@ export default function ProjectPage() {
         <Money title={words.received} amount={project.received} color={colors.green} />
         <Money title={words.spent} amount={project.spent} />
       </View>
+      {!!project.budget && (
+        <View style={[box, { padding: 16 }]}>
+          <Budget budget={project.budget} spent={project.spent} />
+        </View>
+      )}
 
       {plan.nextSteps.length > 0 && <NextSteps steps={plan.nextSteps} projectId={id} reload={load} />}
       {plan.stages.length > 0 && <PaymentPlan payments={plan.stages} projectId={id} />}
@@ -124,6 +130,8 @@ export default function ProjectPage() {
           ...(project.customerId ? [{ key: 'weekly', title: text.weekly.title, note: words.weeklyNote, icon: WhatsappLogoIcon, onPress: () => router.push(`/weekly?project=${id}`) }] : []),
           ...(project.customerId ? [{ key: 'extra', title: text.extra.title, note: words.extraNote, icon: HandshakeIcon, onPress: () => router.push(`/extra?project=${id}`) }] : []),
           { key: 'documents', title: text.documents.title, note: words.documentsNote, icon: FileTextIcon, onPress: () => router.push(`/documents?project=${id}&name=${name}`) },
+          { key: 'investors', title: text.investors.title, note: text.investors.note, icon: HandCoinsIcon, onPress: () => router.push(`/project-investors?project=${id}&name=${name}`) },
+          { key: 'access', title: text.access.title, note: text.access.note, icon: UsersThreeIcon, onPress: () => router.push(`/access?project=${id}`) },
           { key: 'history', title: words.history, note: words.historyNote, icon: ClockCounterClockwiseIcon, onPress: () => router.push(`/history?project=${id}&name=${name}`) },
         ]}
       />

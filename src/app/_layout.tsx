@@ -19,7 +19,7 @@ import { colors, maxWidth } from '@/theme';
 import { showToast } from '@/toast';
 
 // Pages with amounts, or for the owner only. Staff cannot open them, also not with a link.
-const ownerPages = ['ask', 'customers', 'documents', 'add-expense', 'expense/[id]', 'extra', 'history', 'investors', 'invoice/[id]', 'invoices', 'new-extra', 'new-invoice', 'new-stage', 'new-office', 'new-person', 'new-project', 'new-quotation', 'office', 'office-expense/[id]', 'pay-supplier', 'payment', 'person/[id]', 'project/[id]', 'quotation/[id]', 'quotations', 'receipt/[id]', 'reports', 'settings', 'statement', 'suppliers', 'team', 'weekly'];
+const ownerPages = ['access', 'ask', 'customers', 'documents', 'add-expense', 'expense/[id]', 'extra', 'history', 'investor/[id]', 'investor-money', 'investors', 'invite', 'invoice/[id]', 'invoices', 'new-extra', 'new-invoice', 'new-stage', 'new-office', 'new-person', 'new-project', 'new-quotation', 'office', 'office-expense/[id]', 'pay-supplier', 'payment', 'person/[id]', 'project/[id]', 'project-investors', 'quotation/[id]', 'quotations', 'receipt/[id]', 'reports', 'settings', 'statement', 'suppliers', 'team', 'weekly'];
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 

@@ -1,9 +1,8 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
-const longSide = 400; // the same as the website
-
-// A logo as text, the way the website saves it. A PNG stays one, so its clear background does not turn black.
-export async function logoOf({ uri, png }: { uri: string; png: boolean }) {
+// A logo or a signature as text, the way the website saves it. A PNG stays one, so its clear background does not turn black.
+// The longest side is the same as on the website: 400 for a logo, 600 for a signature.
+export async function logoOf({ uri, png }: { uri: string; png: boolean }, longSide = 400) {
   const picture = await ImageManipulator.manipulate(uri).renderAsync();
   const size = picture.width >= picture.height ? { width: Math.min(longSide, picture.width) } : { height: Math.min(longSide, picture.height) };
   const small = await ImageManipulator.manipulate(picture).resize(size).renderAsync();

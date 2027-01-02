@@ -1,5 +1,5 @@
 import { ApiError, get, post, remove } from '@/api/client';
-import { getCompany } from '@/api/company';
+import { getCompany, readTerms } from '@/api/company';
 import { getCustomers, getPerson, phoneOf } from '@/api/people';
 import { getTypes } from '@/api/projects';
 import { addDays, today } from '@/dates';
@@ -144,26 +144,6 @@ export function totalsOf({ items, charges, discountType, discount, taxOn, taxRat
   return { work, extra, before, off, tax, total: rounded(taxed + tax) };
 }
 
-// The website's own terms, for a company that has not saved any
-const usualTerms = [
-  'This quotation is valid for 30 days from the quotation date. Rates are subject to revision after the validity period.',
-  'Payments shall be made as per the agreed payment schedule. Applicable taxes shall be paid extra as per government rules.',
-  'Any work outside the approved scope, or changes requested after work commences, will be charged additionally at mutually agreed rates.',
-  'Quoted rates are based on prevailing material prices. Significant variations in material cost may be adjusted as mutually agreed.',
-  'The client shall provide clear site access, approved drawings, and necessary permissions to avoid delays.',
-];
-
-// The website keeps the company's terms as text
-function readTerms(saved?: string | null): string[] {
-  if (!saved) return usualTerms;
-  try {
-    const terms: unknown = JSON.parse(saved);
-    return Array.isArray(terms) ? terms.map((one) => String(one?.text ?? '')).filter(Boolean) : usualTerms;
-  } catch {
-    return usualTerms;
-  }
-}
-
 const firstParts: Stage[] = [
   { name: text.newQuotation.parts.advance, percent: 30 },
   { name: text.newQuotation.parts.half, percent: 40 },
@@ -235,7 +215,7 @@ export async function getQuotationForm(id?: string, customerId = '') {
   const row = saved?.quotation;
   const form: QuotationForm = row
     ? toForm(row)
-    : { customerId, project: '', typeId: '', sections: [{ title: text.newQuotation.section }], items: [], charges: [], discountType: 'None', discount: null, taxOn: false, taxName: 'GST', taxRate: 0, taxRateId: null, parts: firstParts, date: today(), validUntil: addDays(today(), company.default_validity_days || 30), place: '', city: '', state: '', floors: '', area: '', areaUnit: 'Sq.ft', terms: readTerms(company.default_terms).join('\n'), notes: '' };
+    : { customerId, project: '', typeId: '', sections: [{ title: text.newQuotation.section }], items: [], charges: [], discountType: 'None', discount: null, taxOn: Number(company.default_tax_rate) > 0, taxName: company.default_tax_name || 'GST', taxRate: Number(company.default_tax_rate ?? 0), taxRateId: null, parts: firstParts, date: today(), validUntil: addDays(today(), company.default_validity_days || 30), place: '', city: '', state: '', floors: '', area: '', areaUnit: 'Sq.ft', terms: readTerms(company.default_terms).join('\n'), notes: '' };
   const customers = contacts.map(({ id: value, name, phone }) => ({ id: value, name, phone }));
   if (row?.customers && !customers.some((one) => one.id === form.customerId)) customers.push({ id: form.customerId, name: row.customers.name, phone: phoneOf(row.customers.mobile) });
   return { id: id ?? newId(), form, customers, types, row };
