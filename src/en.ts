@@ -1091,7 +1091,7 @@ export const text = {
   },
   pdfDetails: {
     more: (first: string, many: number) => `${first}, and ${many} more`,
-    title: 'Complete your PDFs',
+    title: 'Company setup',
     note: 'Your customers do not see these yet',
     close: 'Do not show this again',
     missing: { logo: 'Add your logo', gst: 'Add your GST number', address: 'Add your address', pay: 'Add your UPI or bank', showPay: 'Show your bank details on PDFs', sign: 'Add your signature' },

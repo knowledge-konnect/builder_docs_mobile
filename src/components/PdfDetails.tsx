@@ -4,7 +4,7 @@ import type { PdfDetail } from '@/api/company';
 import { IconButton } from '@/components/IconButton';
 import { List } from '@/components/List';
 import { text } from '@/en';
-import { FileTextIcon, XIcon } from '@/icons';
+import { BuildingsIcon, XIcon } from '@/icons';
 import { getSaved, save } from '@/saved';
 import { colors } from '@/theme';
 
@@ -22,7 +22,7 @@ export function PdfDetails({ missing }: { missing: PdfDetail[] }) {
       rows={[
         {
           key: 'pdf',
-          icon: FileTextIcon,
+          icon: BuildingsIcon,
           title: words.title,
           note: missing.length > 1 ? words.more(words.missing[first], missing.length - 1) : words.missing[first],
           onPress: () => router.push(parts[first] ? `/settings?show=${parts[first]}` : '/settings'),
