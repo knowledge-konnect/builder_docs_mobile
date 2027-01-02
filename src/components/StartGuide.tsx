@@ -40,12 +40,12 @@ export function StartGuide({ guide }: { guide: Guide }) {
               const isDone = guide.done[key];
               const isNext = key === next.key;
               return (
-                <Pressable key={key} accessibilityRole="button" accessibilityState={{ disabled: !isNext }} disabled={!isNext} onPress={() => router.push(key === 'project' && accepted ? `/new-project?quotation=${accepted.quotationId}` : href)} style={({ pressed }) => [styles.row, i > 0 && styles.line, (isNext || pressed) && { backgroundColor: colors.soft }]}>
+                <Pressable key={key} accessibilityRole="button" onPress={() => router.push(key === 'project' && accepted ? `/new-project?quotation=${accepted.quotationId}` : href)} style={({ pressed }) => [styles.row, i > 0 && styles.line, (isNext || pressed) && { backgroundColor: colors.soft }]}>
                   <View style={[styles.mark, isDone ? { backgroundColor: colors.green } : isNext ? { backgroundColor: colors.primary } : styles.later]}>
                     {isDone ? <CheckIcon size={18} color={colors.white} weight="bold" /> : <Text size="strong" color={isNext ? colors.white : colors.muted}>{`${i + 1}`}</Text>}
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text size="strong" color={isNext ? colors.text : colors.muted}>
+                    <Text size="strong" color={isDone ? colors.muted : colors.text}>
                       {words[key].title}
                     </Text>
                     {isNext && (
@@ -54,7 +54,7 @@ export function StartGuide({ guide }: { guide: Guide }) {
                       </Text>
                     )}
                   </View>
-                  {isNext && <CaretRightIcon size={20} color={colors.muted} />}
+                  {!isDone && <CaretRightIcon size={20} color={colors.muted} />}
                 </Pressable>
               );
             })}

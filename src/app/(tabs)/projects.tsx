@@ -30,6 +30,7 @@ export default function Projects() {
           </View>
         </WorkCard>
       ))}
+      <Button title={text.projects.cancelled} kind="link" onPress={() => router.push('/cancelled')} />
     </Screen>
   );
 }

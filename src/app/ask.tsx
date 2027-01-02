@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { getPayingCustomers } from '@/api/people';
+import { getBillingCustomers } from '@/api/people';
 import { getCompany } from '@/api/company';
 import { askForPayment, getPlan } from '@/api/plan';
 import { getProject } from '@/api/projects';
@@ -28,7 +28,7 @@ const choices = [3, 7, 15].map((days) => ({ value: days, title: words.days(days)
 // Asks the customer for one payment of the plan, then offers to tell them on WhatsApp
 export default function AskForPayment() {
   const { project: projectId, payment: paymentId } = useLocalSearchParams<{ project: string; payment: string }>();
-  const { data, failed, load } = useLoad(useCallback(() => Promise.all([getProject(projectId), getPlan(projectId), getPayingCustomers(), getCompany()]), [projectId]));
+  const { data, failed, load } = useLoad(useCallback(() => Promise.all([getProject(projectId), getPlan(projectId), getBillingCustomers(), getCompany()]), [projectId]));
   const [days, setDays] = useState(7);
   const [left, setLeft] = useState<number>(); // what they still have to pay, once it is asked
   const saving = useSave();

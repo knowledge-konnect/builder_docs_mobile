@@ -29,6 +29,7 @@ export default function AccessPage() {
   const [invite, setInvite] = useState<Invite>();
   if (!data || failed) return <Loading failed={failed} retry={load} title={words.title} />;
   const { people, flats, hasCustomer, customers } = data;
+  const needsBooking = flats && customers.length === 0;
   const canInvite = flats || (customers.length > 0 && !people.some((one) => one.kind === 'customer'));
   const close = () => {
     setChosen(undefined);
@@ -44,7 +45,7 @@ export default function AccessPage() {
         <View style={styles.row}>
           {canInvite && (
             <View style={{ flex: 1 }}>
-              <Button title={words.inviteCustomer} onPress={() => router.push(`/invite?project=${project}&kind=customer`)} />
+              <Button title={needsBooking ? words.bookFlat : words.inviteCustomer} onPress={() => router.push(needsBooking ? `/new-booking?project=${project}` : `/invite?project=${project}&kind=customer`)} />
             </View>
           )}
           <View style={{ flex: 1 }}>
@@ -55,7 +56,8 @@ export default function AccessPage() {
     >
       <Text color={colors.muted}>{words.body}</Text>
       {people.length > 0 ? <List rows={people.map((one) => ({ key: one.id, title: one.name, note: words.kinds[one.kind], right: <Text size="strong" color={color[one.access]}>{words.states[one.access]}</Text>, onPress: () => open(one) }))} /> : <Nothing title={words.none} />}
-      {!hasCustomer && <Text color={colors.amber}>{words.needCustomer}</Text>}
+      {needsBooking && <Text color={colors.muted}>{words.needBooking}</Text>}
+      {!hasCustomer && <Button title={text.projectPage.needCustomer} kind="outline" onPress={() => router.push(`/new-project?edit=${project}`)} />}
       {hasCustomer && !flats && customers.length === 0 && <Text color={colors.amber}>{words.oldCustomer}</Text>}
       <Sheet title={invite ? words.linkTitle(invite.name) : (chosen?.name ?? '')} open={!!chosen} close={close}>
         {invite ? (

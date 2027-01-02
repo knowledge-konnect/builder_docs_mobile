@@ -44,11 +44,11 @@ const toNumber = (typed: string) => Number(typed.replace(/[^\d.]/g, '')) || 0;
 // A name that is not in the list any more is still shown
 const withOld = (names: string[], now: string) => [...names, ...(now && !names.includes(now) ? [now] : [])].map((name) => ({ value: name, title: name }));
 
-// A new quotation, or with edit the one with that id. customer is a contact's id.
+// A new quotation, or with edit the one with that id. With version, a changed copy of that accepted one. customer is a contact's id.
 // Questions, materials and what is included are on the website, and stay as they are.
 export default function NewQuotation() {
-  const { customer, edit } = useLocalSearchParams<{ customer?: string; edit?: string }>();
-  const { data, failed, load } = useLoad(useCallback(() => getQuotationForm(edit, customer), [edit, customer]));
+  const { customer, edit, version } = useLocalSearchParams<{ customer?: string; edit?: string; version?: string }>();
+  const { data, failed, load } = useLoad(useCallback(() => getQuotationForm(version ?? edit, customer, !!version), [edit, customer, version]));
   if (!data || failed) return <Loading failed={failed} retry={load} title={edit ? words.edit : words.title} />;
   return <Form data={data} />;
 }
@@ -64,6 +64,7 @@ function Form({ data }: { data: QuotationData }) {
   const drafting = useSave();
   const { row, types } = opened;
   const canDraft = !row || row.status === 'Draft';
+  const isNew = !row || !!opened.versionOf;
 
   const form: QuotationForm = { ...typed, customerId: newCustomer.added ?? typed.customerId };
   const set = (change: Partial<QuotationForm>) => setForm({ ...form, ...change });
@@ -104,7 +105,7 @@ function Form({ data }: { data: QuotationData }) {
       () => saveQuotation(form, opened, draft),
       (id) => {
         showToast(text.saved);
-        if (row) router.back();
+        if (!isNew) router.back();
         else router.replace(`/quotation/${id}`);
       },
     );
@@ -127,7 +128,7 @@ function Form({ data }: { data: QuotationData }) {
 
   return (
     <Screen
-      header={<TopBar title={row ? words.edit : words.title} note={row?.document_number} />}
+      header={<TopBar title={opened.versionOf ? text.quotation.newVersion : row ? words.edit : words.title} note={opened.number} />}
       footer={
         <View>
           <SaveFooter saving={{ busy: saving.busy, problem: saving.problem || drafting.problem }} title={words.save} missing={missing} onPress={() => !drafting.busy && save(false)} />
@@ -142,10 +143,10 @@ function Form({ data }: { data: QuotationData }) {
           placeholder={words.needCustomer}
           add={{
             title: words.addCustomer,
-            onPress: () => {
+            onPress: (name) => {
               setForm(form);
               newCustomer.watch();
-              router.push('/new-person?type=customer');
+              router.push(`/new-person?type=customer&name=${encodeURIComponent(name)}`);
             },
           }}
           options={data.customers.map((one) => ({ value: one.id, title: one.name, note: one.phone }))}

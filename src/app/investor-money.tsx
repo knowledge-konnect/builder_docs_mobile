@@ -34,9 +34,9 @@ export default function InvestorMoney() {
 function Form({ projectId, data, id }: { projectId: string; data: MoneyData; id?: string }) {
   const [before] = useState(data.form);
   const [typed, setForm] = useState(data.form);
-  const added = useAdded(data.others.map((one) => `contact-${one.id}`));
+  const added = useAdded(data.others.map((one) => one.id));
   const saving = useSave();
-  const form: MoneyForm = { ...typed, investor: added.added ?? typed.investor };
+  const form: MoneyForm = { ...typed, investor: added.added ? `contact-${added.added}` : typed.investor };
   const set = (change: Partial<MoneyForm>) => setForm({ ...form, ...change });
   const changed = JSON.stringify(form) !== JSON.stringify(before);
   const done = (toast: string) => {
@@ -66,10 +66,10 @@ function Form({ projectId, data, id }: { projectId: string; data: MoneyData; id?
             }}
             add={{
               title: words.addNew,
-              onPress: () => {
+              onPress: (name) => {
                 setForm(form);
                 added.watch();
-                router.push('/new-person?type=investor');
+                router.push(`/new-person?type=investor&name=${encodeURIComponent(name)}`);
               },
             }}
           />

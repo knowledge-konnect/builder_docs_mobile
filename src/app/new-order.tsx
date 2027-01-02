@@ -77,10 +77,10 @@ function Form({ projectId, suppliers }: { projectId: string; suppliers: Person[]
           }}
           add={{
             title: words.addSupplier,
-            onPress: () => {
+            onPress: (name) => {
               setForm(form);
               added.watch();
-              router.push('/new-person?type=supplier');
+              router.push(`/new-person?type=supplier&name=${encodeURIComponent(name)}`);
             },
           }}
         />

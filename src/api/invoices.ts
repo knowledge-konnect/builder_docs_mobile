@@ -1,6 +1,6 @@
 import { get, put, remove, saveMoney } from '@/api/client';
-import { type Advance, findPayer, getAdvances, getPayers, type Payer } from '@/api/money';
-import { getPayingCustomers } from '@/api/people';
+import { type Advance, customerIdOf, findPayer, getAdvances, getPayers, type Payer } from '@/api/money';
+import { getBillingCustomers } from '@/api/people';
 import { changes } from '@/changes';
 import { addDays, today } from '@/dates';
 import { text } from '@/en';
@@ -46,7 +46,7 @@ function stateOf(one: Row): InvoiceState {
 
 // The names are not in the invoice itself
 async function getNames() {
-  const [customers, { projects }] = await Promise.all([getPayingCustomers(), get<{ projects: { id: string; name: string }[] }>('/projects')]);
+  const [customers, { projects }] = await Promise.all([getBillingCustomers(), get<{ projects: { id: string; name: string }[] }>('/projects')]);
   const people = new Map(customers.map((one) => [one.id, one]));
   const works = new Map(projects.map((one) => [one.id, one.name]));
   return (one: Row): Invoice => ({
@@ -122,7 +122,7 @@ export async function getInvoiceForm(id?: string, from = '') {
   const list: Payer[] = [...payers];
   const payerId = row ? (findPayer(payers, row.project_id, row.customer_id)?.id ?? row.project_id ?? row.customer_id) : from;
   if (row && !list.some((one) => one.id === payerId)) {
-    const customer = (await getPayingCustomers()).find((one) => one.id === row.customer_id);
+    const customer = (await getBillingCustomers()).find((one) => one.id === row.customer_id);
     list.push({ id: payerId, customerId: row.customer_id, projectId: row.project_id ?? undefined, name: customer?.name ?? '', phone: customer?.phone ?? '', project: text.noProject, amount: 0, advance: 0 });
   }
   const form: InvoiceForm = row
@@ -135,16 +135,16 @@ export type InvoiceData = Awaited<ReturnType<typeof getInvoiceForm>>;
 // POST /api/invoices, or PUT with what was changed and then /issue. A draft can still be changed, an invoice that is made not.
 // The server uses an advance of the customer by itself when the invoice is made. Gives the invoice's id.
 export async function saveInvoice(now: InvoiceForm, { id, form: before, payers, fixed, gst, unit }: InvoiceData, draft: boolean) {
-  const common = (form: InvoiceForm) => {
+  const common = async (form: InvoiceForm) => {
     const payer = payers.find((one) => one.id === form.payerId);
-    return { customer_id: payer?.customerId, project_id: payer?.projectId ?? null, invoice_date: form.date, due_date: form.dueOn || null, notes: form.notes.trim() || null, ...(gst && { place_of_supply_state_code: form.place }) };
+    return { customer_id: await customerIdOf(payer), project_id: payer?.projectId ?? null, invoice_date: form.date, due_date: form.dueOn || null, notes: form.notes.trim() || null, ...(gst && { place_of_supply_state_code: form.place }) };
   };
   const items = [{ description: now.work.trim() || usualWork, quantity: 1, unit, rate: now.amount ?? 0, tax_percentage: 0 }];
   if (!id) {
-    const body = { ...common(now), status: draft ? 'Draft' : 'Issued', supply_type: 'intra_state', is_gst_invoice: false, tax_inclusive: false, items };
+    const body = { ...(await common(now)), status: draft ? 'Draft' : 'Issued', supply_type: 'intra_state', is_gst_invoice: false, tax_inclusive: false, items };
     return (await saveMoney<{ invoice: { id: string } }>('/invoices', { invoice: body })).invoice.id;
   }
-  const changed = { ...changes(common(before), common(now)), ...(!fixed && (now.amount !== before.amount || now.work !== before.work) && { items }) };
+  const changed = { ...changes(await common(before), await common(now)), ...(!fixed && (now.amount !== before.amount || now.work !== before.work) && { items }) };
   if (Object.keys(changed).length) await put<void>(`/invoices/${id}`, changed);
   if (!draft) await issueInvoice(id);
   return id;

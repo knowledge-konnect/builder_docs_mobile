@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { type BookingData, type BookingForm, getBookingForm, getFlats, type Part, priceOf, saveBooking } from '@/api/flats';
 import { AmountInput } from '@/components/AmountInput';
@@ -11,7 +11,6 @@ import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
-import { Nothing } from '@/components/Nothing';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
@@ -40,21 +39,17 @@ export default function NewBooking() {
   const { data, failed, load } = useLoad(useCallback(() => getBookingForm(edit, project, flat), [edit, project, flat]));
   const title = edit ? words.edit : words.add;
   if (!data || failed) return <Loading failed={failed} retry={load} title={title} />;
-  if (!data.saved && !data.projects.length) {
-    return (
-      <Screen header={<TopBar title={title} />}>
-        <Nothing picture title={words.noProject} />
-      </Screen>
-    );
-  }
   return <Form data={data} title={title} />;
 }
 
 function Form({ data, title }: { data: BookingData; title: string }) {
   const [opened] = useState(data);
-  const { form: before, saved, projects } = opened;
+  const { form: before, saved } = opened;
+  const { projects } = data; // it can load again, after a project is added
   const [typed, setForm] = useState(before);
   const [flats, setFlats] = useState(opened.flats);
+  const addingFlats = useRef(false);
+  const newProject = useAdded(projects.map((one) => one.id));
   const [open, setOpen] = useState<number>(); // the payment of the plan that is open. parts.length is a new one.
   const added = useAdded(data.buyers.map((one) => one.id));
   const saving = useSave();
@@ -86,7 +81,7 @@ function Form({ data, title }: { data: BookingData; title: string }) {
 
   const save = (draft: boolean) =>
     (draft ? drafting : saving).run(
-      () => saveBooking(form, { ...opened, buyers: data.buyers }, flats, saved ? saved.state : draft ? 'Draft' : 'Confirmed'),
+      () => saveBooking(form, { ...opened, projects, buyers: data.buyers }, flats, saved ? saved.state : draft ? 'Draft' : 'Confirmed'),
       (id) => {
         showToast(text.saved);
         if (saved) router.back();
@@ -101,6 +96,23 @@ function Form({ data, title }: { data: BookingData; title: string }) {
       setFlats(found);
     }, text.loadFailed);
   };
+  const madeProject = newProject.added;
+  useEffect(() => {
+    if (!madeProject) return;
+    newProject.stop();
+    chooseProject(madeProject);
+  });
+  // Back from the page that adds flats
+  const loadFlats = () =>
+    loading.run(() => getFlats(form.projectId), (found) => {
+      loading.stop();
+      setFlats(found);
+    }, text.loadFailed);
+  useFocusEffect(() => {
+    if (!addingFlats.current) return;
+    addingFlats.current = false;
+    void loadFlats();
+  });
   const closePart = (parts: Part[]) => {
     set({ parts });
     setOpen(undefined);
@@ -118,7 +130,23 @@ function Form({ data, title }: { data: BookingData; title: string }) {
     >
       <LeaveGuard when={JSON.stringify(form) !== JSON.stringify(before) && !saving.busy && !drafting.busy} />
       <Group>
-        {!saved && projects.length > 1 && <Select label={text.project} placeholder={words.chooseProject} options={projects.map((one) => ({ value: one.id, title: one.name }))} value={form.projectId} onChange={chooseProject} />}
+        {!saved && (
+          <Select
+            label={text.project}
+            placeholder={words.chooseProject}
+            options={projects.map((one) => ({ value: one.id, title: one.name }))}
+            value={form.projectId}
+            onChange={chooseProject}
+            add={{
+              title: text.addProject,
+              onPress: () => {
+                setForm(form);
+                newProject.watch();
+                router.push('/new-project?flats=1&then=back');
+              },
+            }}
+          />
+        )}
         <Select
           label={words.flat}
           placeholder={words.chooseFlat}
@@ -138,10 +166,10 @@ function Form({ data, title }: { data: BookingData; title: string }) {
             }}
             add={{
               title: words.addBuyer,
-              onPress: () => {
+              onPress: (name) => {
                 setForm(form);
                 added.watch();
-                router.push('/new-person?type=customer');
+                router.push(`/new-person?type=customer&name=${encodeURIComponent(name)}`);
               },
             }}
           />
@@ -149,7 +177,20 @@ function Form({ data, title }: { data: BookingData; title: string }) {
         <Field label={words.area} value={form.area} onChangeText={(area) => set({ area: decimal(area) })} keyboardType="decimal-pad" maxLength={10} />
         <Field label={words.rate} value={form.rate} onChangeText={(rate) => set({ rate: decimal(rate) })} keyboardType="decimal-pad" maxLength={10} />
       </Group>
-      {form.projectId !== '' && !loading.busy && !loading.problem && free.length === 0 && <Text color={colors.amber}>{words.noFlats}</Text>}
+      {form.projectId !== '' && !loading.busy && !loading.problem && free.length === 0 && (
+        <View style={{ gap: space.s }}>
+          <Text color={colors.amber}>{words.noFlats}</Text>
+          <Button
+            title={words.addFlats}
+            kind="outline"
+            icon={PlusIcon}
+            onPress={() => {
+              addingFlats.current = true;
+              router.push(`/new-flat?project=${form.projectId}`);
+            }}
+          />
+        </View>
+      )}
 
       <Section title={words.plan}>
         <Text size="small" color={colors.muted}>

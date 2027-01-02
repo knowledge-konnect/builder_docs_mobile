@@ -7,7 +7,7 @@ import { text } from '@/en';
 import { getSaved } from '@/saved';
 
 export type Stage = { id: string; name: string; state: 'done' | 'now' | 'next' | 'hold' | 'skip' };
-export type ProjectStatus = 'in_progress' | 'planned' | 'on_hold' | 'completed';
+export type ProjectStatus = 'in_progress' | 'planned' | 'on_hold' | 'completed' | 'cancelled';
 export type Work = { id: string; name: string; place: string; status: ProjectStatus; percent: number; stages: Stage[] };
 export type Project = Work & { customer: string; customerId: string; contract: number; received: number; spent: number; toCollect: number; budget?: number; model?: BusinessModel | null; joint?: boolean };
 
@@ -46,12 +46,14 @@ export function countWork(projects: { status: ProjectStatus }[]) {
 const order: string[] = ['in_progress', 'planned', 'on_hold', 'completed'];
 const byStatus = (a: { status: string }, b: { status: string }) => order.indexOf(a.status) - order.indexOf(b.status);
 
+export const getProjects = async () => (await getEveryProject()).filter((one) => one.status !== 'cancelled');
+export const getCancelled = async () => (await getEveryProject()).filter((one) => one.status === 'cancelled');
+
 // GET /api/projects, with the totals of GET /api/reports/dashboard-v2
-export async function getProjects(): Promise<Project[]> {
+async function getEveryProject(): Promise<Project[]> {
   const [{ projects }, { dashboard }] = await Promise.all([get<{ projects: ProjectRow[] }>('/projects'), get<Dashboard>('/reports/dashboard-v2')]);
   const totals = new Map(dashboard.projectSummaries.map((one) => [one.projectId, one]));
   return projects
-    .filter((one) => one.status !== 'cancelled')
     .sort(byStatus)
     .map((one) => {
       const total = totals.get(one.id);
@@ -83,7 +85,7 @@ export function getListed(id: string) {
 
 // The same with GET /api/project-stages?projectId={id}
 export async function getProject(id: string): Promise<Project> {
-  const [projects, { stages }] = await Promise.all([getProjects(), get<{ stages: StageRow[] }>(`/project-stages?projectId=${id}`)]);
+  const [projects, { stages }] = await Promise.all([getEveryProject(), get<{ stages: StageRow[] }>(`/project-stages?projectId=${id}`)]);
   const project = projects.find((one) => one.id === id);
   if (!project) throw new Error('No such project');
   return { ...project, stages: toStages(stages) };
@@ -147,8 +149,8 @@ type FullRow = ProjectRow & {
   jda_agreement_document_url: string | null;
   jda_agreement_date: string | null;
 };
-type AcceptedRow = { id: string; document_number: string | null; status: string; customer_id: string | null; project_name: string | null; project_city: string | null; project_location: string | null; project_type: string | null; project_type_id: string | null; grand_total: number | null };
-export type Accepted = { id: string; number: string; name: string; customerId: string; place: string; typeId: string; amount: number };
+type AcceptedRow = { id: string; document_number: string | null; status: string; customer_id: string | null; project_name: string | null; project_city: string | null; project_location: string | null; project_type: string | null; project_type_id: string | null; grand_total: number | null; revision_of: string | null; customers: { name: string } | null };
+export type Accepted = { id: string; number: string; name: string; customer: string; customerId: string; place: string; typeId: string; amount: number };
 
 const amountOf = (value: number | null) => Number(value) || null; // the website saves 0 for an empty amount
 const dayOf = (value: string | null) => value?.slice(0, 10) ?? '';
@@ -168,13 +170,20 @@ export async function getProjectForm(id?: string) {
     return customer.id;
   };
 
-  const used = new Set(projects.filter((one) => one.id !== id).map((one) => one.source_document_id));
+  // A project made from one version of a quotation covers every version of it
+  const older = new Map(quotations.map((one) => [one.id, one.revision_of]));
+  const firstOf = (quotationId: string): string => {
+    const before = older.get(quotationId);
+    return before ? firstOf(before) : quotationId;
+  };
+  const used = new Set(projects.filter((one) => one.id !== id && one.source_document_id).map((one) => firstOf(one.source_document_id ?? '')));
   const accepted = quotations
-    .filter((one) => (one.status === 'Accepted' && !used.has(one.id)) || one.id === row?.source_document_id)
+    .filter((one) => (one.status === 'Accepted' && !used.has(firstOf(one.id))) || one.id === row?.source_document_id)
     .map((one): Accepted => ({
       id: one.id,
       number: one.document_number ?? '',
       name: one.project_name ?? '',
+      customer: one.customers?.name ?? '',
       customerId: choiceOf(one.customer_id),
       place: one.project_location || one.project_city || '',
       typeId: (types.find((type) => type.id === one.project_type_id) ?? types.find((type) => type.name === one.project_type))?.id ?? '',

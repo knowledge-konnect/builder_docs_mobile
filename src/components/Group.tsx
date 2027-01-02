@@ -8,6 +8,8 @@ const Inside = createContext(false);
 
 // A field inside a Group is one row: a small name on top, and no box of its own
 export const useInGroup = () => useContext(Inside);
+// For a sheet that opens from a field in a group
+export const OutOfGroup = ({ children }: PropsWithChildren) => <Inside.Provider value={false}>{children}</Inside.Provider>;
 
 // The fields of a form, joined in one white box
 export function Group({ children }: PropsWithChildren) {

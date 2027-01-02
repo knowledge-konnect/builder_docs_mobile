@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { View } from 'react-native';
 import { getGuide } from '@/api/guide';
-import { answerQuotation, getQuotation, removeQuotation } from '@/api/quotations';
+import { answerQuotation, getOpenVersion, getQuotation, removeQuotation } from '@/api/quotations';
 import { Button } from '@/components/Button';
 import { Facts } from '@/components/Facts';
 import { List } from '@/components/List';
@@ -27,15 +27,26 @@ const words = text.quotation;
 
 export default function QuotationPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getQuotation(id), getGuide().catch(() => undefined)]), [id]));
+  const { data, failed, load, pull } = useLoad(useCallback(() => Promise.all([getQuotation(id), getGuide().catch(() => undefined), getOpenVersion(id)]), [id]));
   const sharing = useSave();
   const saving = useSave();
   if (!data || failed) return <Loading failed={failed} retry={load} />;
 
-  const [one, guide] = data;
+  const [one, guide, version] = data;
   const waits = one.status === 'Generated' || one.status === 'Sent'; // for the customer's answer
   const needsProject = one.status === 'Accepted' && guide?.readyForProject.some(({ quotationId }) => quotationId === id);
   const openProject = () => router.push(`/new-project?quotation=${id}`);
+  const acceptNow = async () => {
+    await answerQuotation(id, 'Accepted');
+    const [next] = await Promise.all([getGuide(), load()]);
+    return next.readyForProject.some(({ quotationId }) => quotationId === id);
+  };
+  // A new version of a quotation that has a project already changes nothing in the project by itself
+  const acceptedNow = (wantsProject: boolean) => {
+    saving.stop();
+    if (wantsProject) openProject();
+    else showToast(words.changeProject);
+  };
   const problem = sharing.problem || saving.problem;
   const expired = waits && one.validUntil !== '' && one.validUntil < today();
   const closed = one.status === 'Rejected' || one.status === 'Expired';
@@ -85,8 +96,9 @@ export default function QuotationPage() {
             <Button title={words.share} kind={needsProject ? 'outline' : 'main'} busy={sharing.busy} onPress={() => sharing.run(() => sharePdf('quotations', id, `${words.title} ${one.number}`), sharing.stop, words.shareFailed)} />
             {expired && <Button title={words.newDate} kind="outline" onPress={edit} />}
             {closed && <Button title={words.change} kind="outline" onPress={edit} />}
-            {waits && !expired && <Button title={words.yes} kind="outline" busy={saving.busy} onPress={() => saving.run(() => answerQuotation(id, 'Accepted').then(load), () => (saving.stop(), openProject()))} />}
+            {waits && !expired && <Button title={words.yes} kind="outline" busy={saving.busy} onPress={() => saving.run(acceptNow, acceptedNow)} />}
             {needsProject && <Button title={words.project} onPress={openProject} />}
+            {one.status === 'Accepted' && <Button title={version ? words.openVersion : words.newVersion} kind="link" onPress={() => router.push(version ? `/quotation/${version}` : `/new-quotation?version=${id}`)} />}
           </View>
         )
       }

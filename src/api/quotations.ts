@@ -153,7 +153,8 @@ const firstParts: Stage[] = [
 type CustomerRow = { name: string; mobile: string | null; email: string | null; address: string | null; city: string | null; state: string | null; pincode: string | null };
 // Everything the server saves again with an edit, also what the form does not show
 type SavedRow = Omit<FullRow, 'customers' | 'additional_charge_items' | 'document_sections' | 'document_specifications' | 'document_terms' | 'payment_schedules'> & {
-  version: number;
+  version?: number;
+  revision_number: number | null;
   customer_id: string | null;
   party_id: string | null;
   customers: CustomerRow | null;
@@ -209,16 +210,37 @@ function toForm(row: SavedRow): QuotationForm {
   };
 }
 
-// Everything the form needs. Without an id it is for a new quotation.
-export async function getQuotationForm(id?: string, customerId = '') {
+// A copy of an accepted quotation to change, from today. Its parts are new ones, so they have no ids yet.
+function newVersionOf(row: SavedRow): SavedRow {
+  const fresh = <T extends object>(rows: T[] | null) => (rows ?? []).map((one) => ({ ...one, id: undefined }) as unknown as T);
+  const days = row.quotation_date && row.valid_until ? Math.round((Date.parse(row.valid_until) - Date.parse(row.quotation_date)) / 86_400_000) : 30;
+  return {
+    ...row,
+    version: undefined,
+    status: 'Draft',
+    quotation_date: today(),
+    valid_until: addDays(today(), days),
+    additional_charge_items: row.additional_charge_items && fresh(row.additional_charge_items),
+    document_sections: fresh(row.document_sections).map((one) => ({ ...one, document_items: fresh(one.document_items) })),
+    document_specifications: fresh(row.document_specifications),
+    document_terms: fresh(row.document_terms),
+    payment_schedules: fresh(row.payment_schedules).map((one) => ({ ...one, due_date: null, status: null })),
+  };
+}
+
+// The version of this accepted quotation that is not accepted or refused yet. There can be only one.
+export const getOpenVersion = async (id: string) => (await get<{ quotations: (Row & { revision_of: string | null })[] }>('/quotations')).quotations.find((one) => one.revision_of === id && ['Draft', 'Generated', 'Sent'].includes(one.status))?.id;
+
+// Everything the form needs. Without an id it is for a new quotation. With newVersion, it starts as a copy of the one with that id.
+export async function getQuotationForm(id?: string, customerId = '', newVersion = false) {
   const [contacts, types, company, saved] = await Promise.all([getCustomers(), getTypes(), getCompany(), id ? get<{ quotation: SavedRow }>(`/quotations/${id}`) : undefined]);
-  const row = saved?.quotation;
+  const row = saved && (newVersion ? newVersionOf(saved.quotation) : saved.quotation);
   const form: QuotationForm = row
     ? toForm(row)
     : { customerId, project: '', typeId: '', sections: [{ title: text.newQuotation.section }], items: [], charges: [], discountType: 'None', discount: null, taxOn: Number(company.default_tax_rate) > 0, taxName: company.default_tax_name || 'GST', taxRate: Number(company.default_tax_rate ?? 0), taxRateId: null, parts: firstParts, date: today(), validUntil: addDays(today(), company.default_validity_days || 30), place: '', city: '', state: '', floors: '', area: '', areaUnit: 'Sq.ft', terms: readTerms(company.default_terms).join('\n'), notes: '' };
   const customers = contacts.map(({ id: value, name, phone }) => ({ id: value, name, phone }));
   if (row?.customers && !customers.some((one) => one.id === form.customerId)) customers.push({ id: form.customerId, name: row.customers.name, phone: phoneOf(row.customers.mobile) });
-  return { id: id ?? newId(), form, customers, types, row };
+  return { id: !id || newVersion ? newId() : id, form, customers, types, row, versionOf: newVersion ? id : undefined, number: newVersion ? undefined : row?.document_number };
 }
 export type QuotationData = Awaited<ReturnType<typeof getQuotationForm>>;
 
@@ -235,11 +257,12 @@ async function customerOf(customerId: string, row: SavedRow | undefined, unchang
 
 // POST /api/quotations, which saves the whole quotation. The server works out the totals and gives the number.
 // It says no when someone else changed it after this form was opened.
-export async function saveQuotation(form: QuotationForm, { id, form: before, types, row }: QuotationData, draft: boolean) {
+export async function saveQuotation(form: QuotationForm, { id, form: before, types, row, versionOf }: QuotationData, draft: boolean) {
   const days = Math.round((Date.parse(form.validUntil) - Date.parse(form.date)) / 86_400_000);
   const dates = !!row && form.date === before.date && form.validUntil === before.validUntil;
   const quotation = {
     id,
+    ...(versionOf && { revisionOf: versionOf, revisionNumber: (row?.revision_number ?? 1) + 1 }),
     ...(await customerOf(form.customerId, row, form.customerId === before.customerId)),
     quotationDate: form.date,
     validUntil: form.validUntil,

@@ -5,11 +5,11 @@ import { text } from '@/en';
 import { CaretRightIcon, CheckIcon } from '@/icons';
 import { box, colors, space } from '@/theme';
 
-export function StageList({ stages, onPress }: { stages: Stage[]; onPress: (id: string) => void }) {
+export function StageList({ stages, onPress }: { stages: Stage[]; onPress?: (id: string) => void }) {
   return (
     <View style={[box, { overflow: 'hidden' }]}>
       {stages.map(({ id, name, state }, i) => (
-        <Pressable key={id} accessibilityRole="button" onPress={() => onPress(id)} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.soft }]}>
+        <Pressable key={id} accessibilityRole="button" disabled={!onPress} onPress={() => onPress?.(id)} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: colors.soft }]}>
           <View style={[styles.mark, state === 'hold' || state === 'skip' ? styles.next : styles[state]]}>{state === 'done' && <CheckIcon size={16} color={colors.white} weight="bold" />}</View>
           <Text size={state === 'now' ? 'strong' : 'body'} style={{ flex: 1 }}>
             {name}
@@ -17,7 +17,7 @@ export function StageList({ stages, onPress }: { stages: Stage[]; onPress: (id: 
           <Text size="small" color={colors.muted}>
             {text.projectPage.state[state]}
           </Text>
-          <CaretRightIcon size={18} color={colors.muted} />
+          {onPress && <CaretRightIcon size={18} color={colors.muted} />}
         </Pressable>
       ))}
     </View>
