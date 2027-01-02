@@ -1,14 +1,16 @@
 import * as Haptics from 'expo-haptics';
 import { text } from '@/en';
 
-let show: (message: string) => void = () => {};
+export type Message = { words: string; problem: boolean };
+
+let show: (message: Message) => void = () => {};
 
 export const onToast = (listener: typeof show) => {
   show = listener;
 };
 
-// A short message at the bottom of any screen
-export function showToast(message: string) {
-  show(message);
-  if (message === text.saved) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+// A short message at the top of any screen: something is done, or with problem: true something did not work
+export function showToast(words: string, problem = false) {
+  show({ words, problem });
+  if (words === text.saved) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }

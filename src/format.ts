@@ -7,6 +7,9 @@ export function rupees(amount: number) {
   return '₹' + rounded.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(rounded) ? 0 : 2, maximumFractionDigits: 2 });
 }
 
+// For a big total in a small box: without paise. The page behind it has the exact amount.
+export const wholeRupees = (amount: number) => rupees(amount >= 1000 ? Math.round(amount) : amount);
+
 // ₹50 K, ₹2 L or ₹1 Cr, for a chart
 export function shortRupees(amount: number) {
   const size = amount >= 1e7 ? ([1e7, ' Cr'] as const) : amount >= 1e5 ? ([1e5, ' L'] as const) : amount >= 1000 ? ([1000, ' K'] as const) : ([1, ''] as const);

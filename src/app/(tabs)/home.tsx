@@ -12,7 +12,7 @@ import { StartGuide } from '@/components/StartGuide';
 import { Text } from '@/components/Text';
 import { WorkCard } from '@/components/WorkCard';
 import { text } from '@/en';
-import { dueWords, rupees, when } from '@/format';
+import { dueWords, rupees, when, wholeRupees } from '@/format';
 import { box, colors, gradients, radius, space, status } from '@/theme';
 import { useLoad } from '@/useLoad';
 
@@ -114,7 +114,7 @@ function Total({ title, amount, note, onPress }: { title: string; amount: number
         {title}
       </Text>
       <Text size="amount" color={colors.white} numberOfLines={1} adjustsFontSizeToFit>
-        {rupees(amount)}
+        {wholeRupees(amount)}
       </Text>
       <Text size="small" color={colors.onNavy}>
         {note}

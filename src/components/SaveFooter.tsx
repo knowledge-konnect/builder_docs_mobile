@@ -4,10 +4,10 @@ import { Text } from '@/components/Text';
 import { colors, space } from '@/theme';
 import type { Saving } from '@/useSave';
 
-type Props = { saving: Saving; title: string; missing?: string | false; onPress: () => void };
+type Props = { saving: Saving; title: string; missing?: string | false; onMissing?: () => void; onPress: () => void };
 
-// missing says what is not filled in yet, in place of the title
-export function SaveFooter({ saving, title, missing, onPress }: Props) {
+// missing says what is not filled in yet, in place of the title. onMissing opens that field, when the form can
+export function SaveFooter({ saving, title, missing, onMissing, onPress }: Props) {
   return (
     <View style={{ gap: space.s }}>
       {saving.problem !== '' && (
@@ -15,7 +15,7 @@ export function SaveFooter({ saving, title, missing, onPress }: Props) {
           {saving.problem}
         </Text>
       )}
-      <Button title={missing || title} disabled={!!missing} busy={saving.busy} onPress={onPress} />
+      {missing && onMissing ? <Button title={missing} kind="missing" onPress={onMissing} /> : <Button title={missing || title} disabled={!!missing} busy={saving.busy} onPress={onPress} />}
     </View>
   );
 }

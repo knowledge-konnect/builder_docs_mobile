@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { changeOffice, getOfficeExpense, getOfficeTypes, type OfficeForm, type OfficeType, saveOffice } from '@/api/office';
 import { AmountInput } from '@/components/AmountInput';
 import { Choices } from '@/components/Choices';
 import { DayField, paidDays } from '@/components/DayField';
-import { Field } from '@/components/Field';
+import { Field, type FieldRef } from '@/components/Field';
 import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
@@ -38,6 +38,7 @@ function Form({ types, first, id }: { types: OfficeType[]; first: OfficeForm; id
   const [form, setForm] = useState(first);
   const [reason, setReason] = useState('');
   const set = (change: Partial<OfficeForm>) => setForm({ ...form, ...change });
+  const amountField = useRef<FieldRef>(null);
   const saving = useSave();
   const changed = JSON.stringify(form) !== JSON.stringify(before);
   const needsReason = !!id && before.paid;
@@ -53,9 +54,9 @@ function Form({ types, first, id }: { types: OfficeType[]; first: OfficeForm; id
     );
 
   return (
-    <Screen header={<TopBar title={id ? words.edit : words.add} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onPress={save} />}>
+    <Screen header={<TopBar title={id ? words.edit : words.add} />} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onMissing={!form.amount ? () => amountField.current?.focus() : undefined} onPress={save} />}>
       <LeaveGuard when={changed && !saving.busy} />
-      <AmountInput label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
+      <AmountInput ref={amountField} label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
       <Group>
         <Select label={words.what} placeholder={words.choose} options={names.map((name) => ({ value: name, title: name }))} value={form.type} onChange={(type) => set({ type })} />
         <Choices label={words.isPaid} options={[{ value: 'yes', title: words.paid }, { value: 'no', title: words.unpaid }]} value={form.paid ? 'yes' : 'no'} onChange={(value) => set({ paid: value === 'yes' })} />

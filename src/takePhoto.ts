@@ -11,10 +11,10 @@ const uriOf = (result: ImagePicker.ImagePickerResult) => result.assets?.[0]?.uri
 export async function takePhoto() {
   try {
     const { granted } = await ImagePicker.requestCameraPermissionsAsync();
-    if (!granted) return void showToast(text.photo.notAllowed);
+    if (!granted) return void showToast(text.photo.notAllowed, true);
     return uriOf(await ImagePicker.launchCameraAsync(options));
   } catch {
-    showToast(text.photo.noCamera);
+    showToast(text.photo.noCamera, true);
   }
 }
 
@@ -24,7 +24,7 @@ export async function chooseLogo() {
     const picked = (await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 })).assets?.[0];
     return picked && { uri: picked.uri, png: picked.mimeType === 'image/png' || /\.png$/i.test(picked.fileName ?? picked.uri) };
   } catch {
-    showToast(text.photo.noGallery);
+    showToast(text.photo.noGallery, true);
   }
 }
 
@@ -33,6 +33,6 @@ export async function choosePhoto() {
   try {
     return uriOf(await ImagePicker.launchImageLibraryAsync(options));
   } catch {
-    showToast(text.photo.noGallery);
+    showToast(text.photo.noGallery, true);
   }
 }

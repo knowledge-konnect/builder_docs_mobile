@@ -10,7 +10,7 @@ import { Section } from '@/components/Section';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
-import { rupees } from '@/format';
+import { rupees, wholeRupees } from '@/format';
 import { box, colors, space } from '@/theme';
 import { useLoad } from '@/useLoad';
 
@@ -73,7 +73,7 @@ function Tile({ title, amount, href }: { title: string; amount: number; href: Hr
         {title}
       </Text>
       <Text size="amount" numberOfLines={1} adjustsFontSizeToFit>
-        {rupees(amount)}
+        {wholeRupees(amount)}
       </Text>
     </Pressable>
   );

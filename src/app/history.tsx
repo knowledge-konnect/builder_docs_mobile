@@ -54,7 +54,7 @@ function Entries({ show, project, name }: { show: Show; project?: string; name?:
     let here = true;
     get(0, project).then(
       (list) => here && setEvery(list),
-      (error) => here && showToast(`${text.notRefreshed} ${text.problem[problemOf(error)]}`),
+      (error) => here && showToast(`${text.notRefreshed} ${text.problem[problemOf(error)]}`, true),
     );
     return () => {
       here = false;
@@ -73,7 +73,7 @@ function Entries({ show, project, name }: { show: Show; project?: string; name?:
       if (asking.current === number) setLater((pages) => [...pages, page]);
     } catch (error) {
       asking.current = 0;
-      showToast(`${text.notRefreshed} ${text.problem[problemOf(error)]}`);
+      showToast(`${text.notRefreshed} ${text.problem[problemOf(error)]}`, true);
     }
   };
   return (

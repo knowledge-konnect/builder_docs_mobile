@@ -88,14 +88,16 @@ function DueCard({ due: { id, name, phone, project, amount, dueOn, advance }, co
         <Text size="heading">{rupees(amount)}</Text>
       </View>
       <View style={styles.buttons}>
-        <View style={styles.call}>
-          <IconButton icon={PhoneIcon} label={text.call(name)} onPress={() => callPhone(phone)} />
-        </View>
+        {phone !== '' && (
+          <View style={styles.call}>
+            <IconButton icon={PhoneIcon} label={text.call(name)} onPress={() => callPhone(phone)} />
+          </View>
+        )}
         <View style={{ flex: 1 }}>
           <Button title={words.whatsapp} label={`${words.whatsapp}, ${name}`} kind="smallGreen" onPress={() => openWhatsApp(message, phone)} />
         </View>
-        <View style={{ flex: 1 }}>
-          <Button title={collecting ? words.received : words.payNow} label={`${collecting ? words.received : words.payNow}, ${name}`} kind="smallMain" onPress={() => router.push(collecting ? `/payment?from=${id}` : `/pay-supplier?bill=${id}`)} />
+        <View style={{ flex: 1.2 }}>
+          <Button title={collecting ? words.add : words.payNow} label={`${collecting ? words.add : words.payNow}, ${name}`} kind="smallMain" onPress={() => router.push(collecting ? `/payment?from=${id}` : `/pay-supplier?bill=${id}`)} />
         </View>
       </View>
     </View>

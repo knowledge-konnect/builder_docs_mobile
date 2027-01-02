@@ -115,7 +115,7 @@ function Form({ first, used, title, isNew, show }: { first: CompanyForm; used: B
       // A signature is always saved with its clear background
       set({ [name]: name === 'logo_url' ? await logoOf(picked) : await logoOf({ ...picked, png: true }, 600) });
     } catch {
-      showToast(words.logoFailed);
+      showToast(words.logoFailed, true);
     }
   };
   const close = () => (isNew ? openApp('/home') : router.back());

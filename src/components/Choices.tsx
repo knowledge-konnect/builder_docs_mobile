@@ -23,7 +23,7 @@ export function Choices<T extends string | number>({ label, options, value, onCh
         {options.map((option) => {
           const on = option.value === value;
           return (
-            <View key={option.value} style={{ width, padding: space.xs }}>
+            <View key={option.value} style={{ width, padding: joined ? 3 : space.xs }}>
               <Pressable accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => onChange(option.value)} style={[styles.option, joined && styles.low, on && styles.on]}>
                 <Text size="strong" color={on ? colors.white : colors.text} {...(joined && { numberOfLines: 1, adjustsFontSizeToFit: true })} style={{ textAlign: 'center' }}>
                   {option.title}
@@ -40,6 +40,6 @@ export function Choices<T extends string | number>({ label, options, value, onCh
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', margin: -space.xs },
   option: { flexGrow: 1, minHeight: 50, paddingHorizontal: space.xs, paddingVertical: space.xs, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.m, backgroundColor: colors.card },
-  low: { minHeight: 44 },
+  low: { minHeight: 44, paddingHorizontal: 0 },
   on: { borderColor: colors.navy, backgroundColor: colors.navy },
 });

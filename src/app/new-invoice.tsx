@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { getInvoiceForm, type InvoiceData, type InvoiceForm, saveInvoice } from '@/api/invoices';
 import { payerOption } from '@/api/money';
@@ -7,7 +7,7 @@ import { AmountInput } from '@/components/AmountInput';
 import { Button } from '@/components/Button';
 import { DayField, paidDays } from '@/components/DayField';
 import { Facts } from '@/components/Facts';
-import { Field } from '@/components/Field';
+import { Field, type FieldRef } from '@/components/Field';
 import { Fold, Group } from '@/components/Group';
 import { LeaveGuard } from '@/components/LeaveGuard';
 import { Loading } from '@/components/Loading';
@@ -44,6 +44,7 @@ function Form({ data }: { data: InvoiceData }) {
   const newCustomer = useAdded(payers.flatMap((one) => one.contactId ?? []));
   const form = { ...typed, payerId: payers.find((one) => newCustomer.added && one.contactId === newCustomer.added)?.id ?? typed.payerId };
   const set = (change: Partial<InvoiceForm>) => setForm({ ...form, ...change });
+  const amountField = useRef<FieldRef>(null);
   const saving = useSave();
   const drafting = useSave();
   const wrongDue = form.dueOn !== '' && form.dueOn < form.date;
@@ -63,7 +64,7 @@ function Form({ data }: { data: InvoiceData }) {
       header={<TopBar title={id ? words.edit : words.add} note={opened.number} />}
       footer={
         <View>
-          <SaveFooter saving={{ busy: saving.busy, problem: saving.problem || drafting.problem }} title={words.make} missing={missing} onPress={() => !drafting.busy && save(false)} />
+          <SaveFooter saving={{ busy: saving.busy, problem: saving.problem || drafting.problem }} title={words.make} missing={missing} onMissing={!form.amount ? () => amountField.current?.focus() : undefined} onPress={() => !drafting.busy && save(false)} />
           {!missing && <Button title={words.saveDraft} kind="link" busy={drafting.busy} disabled={saving.busy} onPress={() => save(true)} />}
         </View>
       }
@@ -77,7 +78,7 @@ function Form({ data }: { data: InvoiceData }) {
           </Text>
         </View>
       ) : (
-        <AmountInput label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
+        <AmountInput ref={amountField} label={text.amount} value={form.amount} onChange={(amount) => set({ amount })} />
       )}
       <Group>
         <Select

@@ -25,7 +25,7 @@ export function PeopleScreen({ title, type, get, hidden = false }: { title: stri
       header={<TopBar title={title} note={hidden ? text.people.hidden : undefined} right={hidden ? undefined : <Menu items={[{ title: text.people.hidden, note: text.people.menu, icon: EyeSlashIcon, onPress: () => router.push(`/hidden?type=${type}`) }]} />} />}
       footer={hidden ? undefined : <Button title={text.people.add} icon={PlusIcon} onPress={() => router.push(`/new-person?type=${type}`)} />}
       empty={find.on ? find.empty : <Nothing picture title={hidden ? text.people.noHidden : text.people.none} />}
-      rows={find.found.map(({ id, name, place, phone }) => ({ key: id, title: name, note: [place, phone].filter(Boolean).join(', '), onPress: () => router.push(`/person/${id}?type=${type}`), right: <IconButton icon={PhoneIcon} color={colors.primaryText} label={text.call(name)} onPress={() => callPhone(phone)} /> }))}
+      rows={find.found.map(({ id, name, place, phone }) => ({ key: id, title: name, note: [place, phone].filter(Boolean).join(', '), onPress: () => router.push(`/person/${id}?type=${type}`), right: phone ? <IconButton icon={PhoneIcon} color={colors.primaryText} label={text.call(name)} onPress={() => callPhone(phone)} /> : undefined }))}
     >
       {find.bar}
     </ListScreen>

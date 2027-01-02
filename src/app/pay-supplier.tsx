@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { getToPay, type PaidBy, paySupplier } from '@/api/money';
 import { AmountInput } from '@/components/AmountInput';
+import type { FieldRef } from '@/components/Field';
 import { DayPicker } from '@/components/DayPicker';
 import { FullAmount } from '@/components/FullAmount';
 import { LeaveGuard } from '@/components/LeaveGuard';
@@ -28,6 +29,7 @@ export default function PaySupplier() {
   const [amount, setAmount] = useState<number | null>(null);
   const [paidBy, setPaidBy] = useState<PaidBy>('upi');
   const [date, setDate] = useState(today());
+  const amountField = useRef<FieldRef>(null);
   const saving = useSave();
   if (!bills || failed) return <Loading failed={failed} retry={load} />;
 
@@ -49,7 +51,7 @@ export default function PaySupplier() {
   const save = () => amount && saving.run(() => paySupplier({ billId: bill.id, amount, paidBy, date }), close);
 
   return (
-    <Screen header={header} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onPress={save} />}>
+    <Screen header={header} footer={<SaveFooter saving={saving} title={words.save} missing={missing} onMissing={!amount ? () => amountField.current?.focus() : undefined} onPress={save} />}>
       <LeaveGuard when={amount !== null && !saving.busy} />
       <Select
         label={words.bill}
@@ -61,7 +63,7 @@ export default function PaySupplier() {
         }}
       />
       <FullAmount title={`${words.toPay} ${rupees(bill.amount)}`} note={dueWords(bill.dueOn).words} onPress={() => setAmount(bill.amount)} />
-      <AmountInput label={text.amount} value={amount} onChange={setAmount} />
+      <AmountInput ref={amountField} label={text.amount} value={amount} onChange={setAmount} />
       <PaidByChoices label={words.how} value={paidBy} onChange={setPaidBy} />
       <DayPicker label={text.date} value={date} onChange={setDate} />
     </Screen>
