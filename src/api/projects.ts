@@ -79,7 +79,7 @@ async function getEveryProject(): Promise<Project[]> {
 
 // The project as the list or Home showed it, so its page opens at once
 export function getListed(id: string) {
-  const lists = [getSaved<{ data: Project[] }>('projects')?.data, getSaved<{ data: { projects: Project[] } }>('home-2')?.data.projects];
+  const lists = [getSaved<{ data: Project[] }>('projects')?.data, getSaved<{ data: { projects: Project[] } }>('home-3')?.data.projects];
   return lists.flatMap((list) => list ?? []).find((one) => one.id === id);
 }
 

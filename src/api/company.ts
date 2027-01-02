@@ -37,6 +37,16 @@ export async function getCompany(): Promise<Company> {
   return { ...[company_settings].flat()[0], ...rest };
 }
 
+export type PdfDetail = 'logo' | 'gst' | 'address' | 'pay' | 'showPay' | 'sign';
+
+// What quotation and invoice PDFs still miss of the company, the same as on the website
+export async function getMissing(): Promise<PdfDetail[]> {
+  const one = await getCompany();
+  const pays = !!one.upi_id || !!one.account_number;
+  const missing = { logo: !one.logo_url, gst: !one.gst_number, address: !one.address, pay: !pays, showPay: pays && !one.show_bank_on_pdf, sign: !one.signature_url };
+  return (Object.keys(missing) as PdfDetail[]).filter((name) => missing[name]);
+}
+
 // The website's own terms, for a company that has not saved any
 const usualTerms = [
   'This quotation is valid for 30 days from the quotation date. Rates are subject to revision after the validity period.',

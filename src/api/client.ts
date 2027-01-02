@@ -147,11 +147,11 @@ export async function register(fullName: string, email: string, password: string
 }
 
 // POST /api/company. The website's Settings page has the GST number, bank and logo.
-export async function addCompany(name: string, phone: string, city: string) {
+export async function addCompany({ name, phone, city, state, works }: { name: string; phone: string; city: string; state: string; works: string[] }) {
   if (!newOwner) throw new ApiError(text.login.again, 401);
   const owner = newOwner;
   try {
-    await post('/company', { name, phone, address: city, email: owner.email });
+    await post('/company', { name, phone, city, state, default_state: state, email: owner.email, enabled_business_models: works });
   } catch (error) {
     // 409: an earlier try was saved, but its answer was lost
     if (!(error instanceof ApiError && error.status === 409)) throw error;

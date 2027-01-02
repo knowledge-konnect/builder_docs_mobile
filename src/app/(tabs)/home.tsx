@@ -4,6 +4,7 @@ import { getHome } from '@/api/home';
 import { List } from '@/components/List';
 import { Loading } from '@/components/Loading';
 import { Nothing } from '@/components/Nothing';
+import { PdfDetails } from '@/components/PdfDetails';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { SitePicture } from '@/components/SitePicture';
@@ -18,7 +19,7 @@ import { useLoad } from '@/useLoad';
 const words = text.home;
 
 export default function Home() {
-  const { data: home, oldFrom, failed, load, pull } = useLoad(getHome, 'home-2');
+  const { data: home, oldFrom, failed, load, pull } = useLoad(getHome, 'home-3');
   if (!home || failed) return <Loading failed={failed} retry={load} look="home" />;
   return (
     <Screen
@@ -45,6 +46,7 @@ export default function Home() {
       }
     >
       {home.guide && <StartGuide guide={home.guide} />}
+      <PdfDetails missing={home.missing} />
 
       <Section title={words.attention}>
         {home.attention.length ? (

@@ -30,8 +30,8 @@ const Rows = ({ children, all = false }: PropsWithChildren<{ all?: boolean }>) =
   ));
 
 // Fields that are not always needed. Closed, it shows what is inside. With a mistake inside it stays open.
-export function Fold({ title, shows, wrong = false, children }: PropsWithChildren<{ title: string; shows?: string; wrong?: boolean }>) {
-  const [opened, setOpen] = useState(false);
+export function Fold({ title, shows, open: openAtFirst = false, wrong = false, children }: PropsWithChildren<{ title: string; shows?: string; open?: boolean; wrong?: boolean }>) {
+  const [opened, setOpen] = useState(openAtFirst);
   const open = opened || wrong;
   return (
     <View>
