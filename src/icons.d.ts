@@ -15,6 +15,8 @@ export {
   HardHatIcon,
   PackageIcon,
   ArrowLeftIcon,
+  EnvelopeSimpleIcon,
+  LockSimpleIcon,
   BuildingsIcon,
   CameraIcon,
   CaretDownIcon,
@@ -41,6 +43,4 @@ export {
   WhatsappLogoIcon,
   WifiSlashIcon,
   XIcon,
-  EnvelopeSimpleIcon,
-  LockSimpleIcon,
 } from 'phosphor-react-native';
