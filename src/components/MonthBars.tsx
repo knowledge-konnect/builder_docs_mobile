@@ -77,6 +77,6 @@ function Key({ color, title, amount }: { color: string; title: string; amount: n
 const styles = StyleSheet.create({
   line: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.line },
   bars: { height: tall, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 2, borderBottomWidth: 1, borderColor: colors.border },
-  bar: { width: 14, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  bar: { width: 12, borderRadius: 6 },
   month: { minHeight: 32, marginTop: space.xs, marginHorizontal: 2, alignItems: 'center', justifyContent: 'center', borderRadius: radius.s },
 });

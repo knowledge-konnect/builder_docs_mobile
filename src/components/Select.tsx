@@ -104,6 +104,6 @@ export function Select({ label, placeholder = '', options, value, onChange, add 
 }
 
 const styles = StyleSheet.create({
-  field: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: 16, borderWidth: 1.5, borderColor: colors.fieldBorder, borderRadius: radius.m, backgroundColor: colors.card },
+  field: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.fieldBorder, borderRadius: radius.m, backgroundColor: colors.card },
   option: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.m, borderTopWidth: 1, borderColor: colors.line },
 });

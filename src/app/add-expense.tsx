@@ -19,6 +19,7 @@ import { TopBar } from '@/components/TopBar';
 import { addDays, today } from '@/dates';
 import { text } from '@/en';
 import { rupees } from '@/format';
+import { keepLastProject, lastProject } from '@/lastProject';
 import { showToast } from '@/toast';
 import { useAdded } from '@/useAdded';
 import { useLoad } from '@/useLoad';
@@ -34,7 +35,7 @@ export default function AddExpense() {
   const { data, failed, load } = useLoad(useCallback(() => Promise.all([getProjects(), getSuppliers(), getExpenseTypes(), getCompany(), edit ? getExpense(edit, project) : undefined]), [edit, project]));
   if (!data || failed) return <Loading failed={failed} retry={load} title={edit ? words.edit : words.title} />;
   const [projects, suppliers, types, company, expense] = data;
-  const projectId = projects.some((one) => one.id === project) ? project : (projects[0]?.id ?? '');
+  const projectId = [project, lastProject()].find((id) => projects.some((one) => one.id === id)) ?? projects[0]?.id ?? '';
   const first = expense?.form ?? { projectId, type: order && types.some((one) => one.name === 'Materials') ? 'Materials' : '', amount: Number(amount) || null, date: today(), bill: !!order || !!bill, paid: true, supplierId: supplier, dueOn: order || bill ? addDays(today(), 15) : '', paidTo: '', number: '', note, gst: '0' as const, gstTyped: null, claim: !!company.gst_number, orderId: order };
   return <Form projects={projects} suppliers={suppliers} types={types} first={first} id={edit} supplierName={expense?.supplier} />;
 }
@@ -71,6 +72,7 @@ function Form({ projects, suppliers, types, first, id, supplierName }: Props) {
     saving.run(
       () => (id ? changeExpense(id, before, form, types) : saveExpense(form, types)),
       () => {
+        keepLastProject(form.projectId);
         showToast(text.saved);
         router.back();
       },

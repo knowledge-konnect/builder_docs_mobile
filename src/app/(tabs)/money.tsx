@@ -29,16 +29,18 @@ const filters = [{ title: words.late, is: (one: Due) => !!one.dueOn && daysUntil
 const getMoney = () => Promise.all([getToCollect(), getToPay()]);
 
 export default function Money() {
-  const { show = 'collect' } = useLocalSearchParams<{ show?: 'collect' | 'pay' }>();
+  const { show = 'collect', only = '' } = useLocalSearchParams<{ show?: 'collect' | 'pay'; only?: string }>();
   const { data, failed, load, pull } = useLoad(getMoney, 'money-2');
   const collecting = show === 'collect';
   const list = (collecting ? data?.[0].list : data?.[1]) ?? [];
+  // From Home: only the customer or bill that was tapped there, with its buttons
+  const one = list.find(({ id }) => id === only);
   const find = useFind(list, { words: (one) => `${one.name} ${one.project} ${one.phone}`, hint: words.find, filters });
   if (!data || failed) return <Loading failed={failed} retry={load} tab title={words.title} look="cards" />;
   const [{ total, advance }] = data;
   return (
     <Screen inTabs pull={pull} header={<TopBar tab title={words.title} />}>
-      <Choices options={views} value={show} onChange={(value) => router.setParams({ show: value })} />
+      <Choices options={views} value={show} onChange={(value) => router.setParams({ show: value, only: '' })} />
       {list.length === 0 && <Nothing picture title={collecting ? words.nothingToCollect : words.nothingToPay} />}
       {list.length > 0 && (
         <View>
@@ -55,11 +57,20 @@ export default function Money() {
           )}
         </View>
       )}
-      {find.bar}
-      {find.on && find.found.length === 0 && find.empty}
-      {find.found.map((one) => (
-        <DueCard key={one.id} due={one} collecting={collecting} />
-      ))}
+      {one ? (
+        <>
+          <DueCard due={one} collecting={collecting} />
+          {list.length > 1 && <Button title={words.showAll} kind="link" onPress={() => router.setParams({ only: '' })} />}
+        </>
+      ) : (
+        <>
+          {find.bar}
+          {find.on && find.found.length === 0 && find.empty}
+          {find.found.map((due) => (
+            <DueCard key={due.id} due={due} collecting={collecting} />
+          ))}
+        </>
+      )}
     </Screen>
   );
 }
@@ -105,8 +116,8 @@ function DueCard({ due: { id, name, phone, project, amount, dueOn, advance }, co
 }
 
 const styles = StyleSheet.create({
-  card: { ...box, gap: space.m, padding: 16 },
+  card: { ...box, gap: 16, padding: 18 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   buttons: { flexDirection: 'row', gap: space.s },
-  call: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.m },
+  call: { borderRadius: 14, backgroundColor: colors.soft },
 });

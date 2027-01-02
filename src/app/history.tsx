@@ -13,7 +13,7 @@ import { ListScreen } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
 import { text } from '@/en';
-import { dayWithYear, rupees } from '@/format';
+import { dayWithYear, monthYear, rupees } from '@/format';
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from '@/icons';
 import { colors } from '@/theme';
 import { showToast } from '@/toast';
@@ -46,7 +46,7 @@ function Entries({ show, project, name }: { show: Show; project?: string; name?:
 
   const all = every ?? [...(first ?? []), ...later.flat()];
   const more = !every && (later.at(-1) ?? first ?? []).length === pageSize;
-  const find = useFind(all, { words: (one) => `${one.name} ${one.project} ${one.amount}`, hint: words.find });
+  const find = useFind(all, { words: (one) => `${one.name} ${one.project} ${one.amount} ${one.about}`, hint: words.find });
   // A search has to look at everything, not only at the pages that are here
   const needsAll = find.on && more;
   useEffect(() => {
@@ -77,11 +77,25 @@ function Entries({ show, project, name }: { show: Show; project?: string; name?:
     }
   };
   return (
-    <ListScreen pull={pull} header={title} rows={find.found.map((one) => toRow(one, show, !project))} empty={find.on ? find.empty : <Nothing picture title={show === 'in' ? words.noneReceived : words.noneSpent} />} more={more} onEnd={next}>
+    <ListScreen pull={pull} header={title} rows={byMonth(find.found, more, (one) => toRow(one, show, !project))} empty={find.on ? find.empty : <Nothing picture title={show === 'in' ? words.noneReceived : words.noneSpent} />} more={more} onEnd={next}>
       <Choices options={views} value={show} onChange={(value) => router.setParams({ show: value })} />
       {find.bar}
     </ListScreen>
   );
+}
+
+// The month above its entries, with what they add up to. Cancelled ones do not count. The last month has no sum
+// while older entries are still to come.
+function byMonth(list: Entry[], more: boolean, rowOf: (one: Entry) => Row): Row[] {
+  const sums = new Map<string, number>();
+  for (const one of list) sums.set(one.date.slice(0, 7), (sums.get(one.date.slice(0, 7)) ?? 0) + (one.cancelled ? 0 : one.amount));
+  const last = list.at(-1)?.date.slice(0, 7);
+  return list.flatMap((one, i) => {
+    const month = one.date.slice(0, 7);
+    const row = rowOf(one);
+    if (i > 0 && list[i - 1].date.slice(0, 7) === month) return [row];
+    return [{ key: `month ${month} ${i}`, heading: true, title: monthYear(month), right: more && month === last ? undefined : <Text size="strong">{rupees(sums.get(month) ?? 0)}</Text> }, row];
+  });
 }
 
 function toRow({ id, projectId, name, project, amount, date, cancelled, paidBy, left }: Entry, show: Show, withProject: boolean): Row {

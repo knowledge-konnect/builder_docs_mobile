@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   line: { borderTopWidth: 1, borderColor: colors.line },
   top: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: 16, paddingVertical: space.s },
   shows: { flex: 1, textAlign: 'right' },
-  inside: { borderLeftWidth: 3, borderColor: colors.border },
+  inside: { backgroundColor: colors.page },
 });
 
 // The look of one row in a Group, for the fields
@@ -65,7 +65,7 @@ export const inGroup = StyleSheet.create({
   name: { position: 'absolute', top: 8, left: 16, right: 16, pointerEvents: 'none' },
   input: { minHeight: 62, paddingTop: 30, paddingBottom: 8, paddingHorizontal: 16 },
   row: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: 16, paddingVertical: 8 },
-  focused: { backgroundColor: colors.page },
+  focused: { backgroundColor: colors.page, boxShadow: `inset 3px 0 0 ${colors.lightGold}` },
   error: { paddingHorizontal: 16, paddingBottom: space.s },
   padded: { paddingHorizontal: 16, paddingVertical: 10 },
 });

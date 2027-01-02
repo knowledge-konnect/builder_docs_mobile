@@ -36,16 +36,18 @@ export const gradients = {
   navy: 'linear-gradient(180deg, #172127 0%, #1E2A32 30%, #33454F 60%, #8C6B38 100%)', // behind the login picture
 };
 
-export const space = { xs: 4, s: 8, m: 12, l: 20, xl: 32 };
+export const space = { xs: 4, s: 8, m: 12, l: 20, xl: 24 };
+export const lift = { card: '0 1px 2px rgba(30, 42, 50, 0.04), 0 4px 14px rgba(30, 42, 50, 0.05)', high: '0 2px 4px rgba(30, 42, 50, 0.05), 0 14px 32px rgba(30, 42, 50, 0.12)', gold: '0 1px 2px rgba(115, 87, 45, 0.25), 0 6px 16px rgba(140, 107, 56, 0.22)' };
 
 export const maxWidth = 600; // on a tablet the screens stay in the middle
 
-export const radius = { s: 8, m: 12, l: 18 };
+export const radius = { s: 10, m: 16, l: 22 };
 
 // A white box on the page
 export const box = {
   borderWidth: 1,
-  borderColor: colors.border,
+  borderColor: colors.line,
+  boxShadow: lift.card,
   borderRadius: radius.l,
   backgroundColor: colors.card,
 };

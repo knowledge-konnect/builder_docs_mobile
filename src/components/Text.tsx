@@ -14,11 +14,11 @@ export function Text({ size = 'body', color = colors.text, style, ...props }: Pr
 const styles = StyleSheet.create({ numbers: { fontVariant: ['tabular-nums'] } }); // amounts line up in a list
 
 const sizes = StyleSheet.create({
-  hero: { fontFamily: fonts.heading, fontSize: 30, lineHeight: 38 },
-  title: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 32 },
-  amount: { fontFamily: fonts.heading, fontSize: 22, lineHeight: 30 },
-  heading: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 24 },
-  strong: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 24 },
+  hero: { fontFamily: fonts.heading, fontSize: 34, lineHeight: 42, letterSpacing: -1.1 },
+  title: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 32, letterSpacing: -0.6 },
+  amount: { fontFamily: fonts.heading, fontSize: 22, lineHeight: 28, letterSpacing: -0.6 },
+  heading: { fontFamily: fonts.heading, fontSize: 17, lineHeight: 24, letterSpacing: -0.3 },
+  strong: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 23, letterSpacing: -0.15 },
   body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
   small: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
 });

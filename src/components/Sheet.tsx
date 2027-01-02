@@ -6,7 +6,7 @@ import { IconButton } from '@/components/IconButton';
 import { Text } from '@/components/Text';
 import { text } from '@/en';
 import { XIcon } from '@/icons';
-import { colors, maxWidth, radius, space } from '@/theme';
+import { colors, maxWidth, space } from '@/theme';
 
 // Slides up from the bottom of the screen
 export function Sheet({ title, open, close, children }: PropsWithChildren<{ title: string; open: boolean; close: () => void }>) {
@@ -15,6 +15,7 @@ export function Sheet({ title, open, close, children }: PropsWithChildren<{ titl
       <KeyboardAvoidingView behavior="padding" style={styles.shade}>
         <Pressable accessibilityLabel={text.close} onPress={close} style={StyleSheet.absoluteFill} />
         <SafeAreaView edges={['bottom']} style={styles.sheet}>
+          <View style={styles.handle} />
           <View style={styles.top}>
             <Text size="heading" accessibilityRole="header" style={{ flex: 1 }}>
               {title}
@@ -30,6 +31,7 @@ export function Sheet({ title, open, close, children }: PropsWithChildren<{ titl
 
 const styles = StyleSheet.create({
   shade: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15, 23, 42, 0.55)' },
-  sheet: { width: '100%', maxWidth, flexShrink: 1, alignSelf: 'center', paddingHorizontal: space.l, paddingVertical: space.m, backgroundColor: colors.card, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l },
+  sheet: { width: '100%', maxWidth, flexShrink: 1, alignSelf: 'center', paddingHorizontal: space.l, paddingBottom: space.m, paddingTop: 10, backgroundColor: colors.card, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  handle: { width: 36, height: 4, alignSelf: 'center', marginBottom: space.xs, borderRadius: 2, backgroundColor: colors.border },
   top: { flexDirection: 'row', alignItems: 'center' },
 });

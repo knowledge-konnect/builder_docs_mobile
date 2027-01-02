@@ -9,6 +9,7 @@ import { Group } from '@/components/Group';
 import { SaveFooter } from '@/components/SaveFooter';
 import { Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
+import { openPage } from '@/contact';
 import { dayOf } from '@/dates';
 import { text } from '@/en';
 import { dayWithYear } from '@/format';
@@ -65,6 +66,7 @@ export function Profile() {
         )}
       </Sheet>
       <Button title={text.newPassword.title} kind="outline" onPress={() => router.push('/password')} />
+      <Button title={text.register.privacy} kind="link" onPress={() => openPage('privacy')} />
       <Button title={text.deleteAccount.title} kind="link" onPress={() => router.push('/delete-account')} />
     </View>
   );

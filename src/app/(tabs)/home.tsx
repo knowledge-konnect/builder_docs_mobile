@@ -36,7 +36,7 @@ export default function Home() {
   const urgent: Row[] = [
     ...attention.map(({ kind, id, name, amount, dueOn }): Row => {
       const due = dueWords(dueOn);
-      return { key: kind + id, title: name, note: `${kind === 'collect' ? words.collect : words.pay}, ${due.words}`, noteColor: status[due.tone].text, right: <Text size="strong">{rupees(amount)}</Text>, onPress: () => router.navigate(`/money?show=${kind}`) };
+      return { key: kind + id, title: name, note: `${kind === 'collect' ? words.collect : words.pay}, ${due.words}`, noteColor: status[due.tone].text, right: <Text size="strong">{rupees(amount)}</Text>, onPress: () => router.navigate(`/money?show=${kind}&only=${id}`) };
     }),
     ...(guide?.readyForProject ?? []).map(({ quotationId, customerName }): Row => ({ key: quotationId, title: text.guide.accepted(customerName ?? ''), note: text.guide.create, noteColor: colors.primaryText, onPress: () => router.push(`/new-project?quotation=${quotationId}`) })),
   ];
@@ -64,8 +64,8 @@ export default function Home() {
       </View>
 
       <View style={styles.row}>
-        <Total title={words.collect} {...home.collect} href="/money?show=collect" />
-        <Total title={words.pay} {...home.pay} href="/money?show=pay" />
+        <Total title={words.collect} {...home.collect} href="/money?show=collect&only=" />
+        <Total title={words.pay} {...home.pay} href="/money?show=pay&only=" />
       </View>
 
       <View style={{ flexDirection: 'row', marginHorizontal: -space.m }}>
@@ -192,8 +192,8 @@ function ProjectCard({ project: { id, name, customer, place, percent, stage, sta
 }
 
 const pages: Record<Coming['kind'], (one: Coming) => Href> = {
-  customer_invoice: () => '/money?show=collect',
-  supplier_bill: () => '/money?show=pay',
+  customer_invoice: () => '/money?show=collect&only=',
+  supplier_bill: () => '/money?show=pay&only=',
   flat_instalment: () => '/bookings',
   stage_end: ({ projectId }) => `/project/${projectId}`,
   po_delivery: ({ projectId }) => `/orders?project=${projectId}`,
@@ -209,10 +209,10 @@ const comingRow = (one: Coming, i: number): Row => ({
 
 const styles = StyleSheet.create({
   company: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: space.l, paddingBottom: space.s, backgroundColor: colors.navy },
-  behind: { position: 'absolute', top: -space.l, left: -space.l, right: -space.l, height: 84, backgroundColor: colors.navy, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }, // the navy top goes on behind the first card
+  behind: { position: 'absolute', top: -space.l, left: -space.l, right: -space.l, height: 170, backgroundColor: colors.navy, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }, // the navy top goes on behind the first card
   row: { flexDirection: 'row', gap: space.m },
   total: { ...box, flex: 1, gap: 2, padding: 14 },
   quick: { flex: 1, alignItems: 'center', gap: 6 },
-  card: { ...box, gap: space.m, padding: 16 },
+  card: { ...box, gap: 14, padding: 18 },
   photo: { ...box, flex: 1, overflow: 'hidden' },
 });

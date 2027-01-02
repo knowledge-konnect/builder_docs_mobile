@@ -1,9 +1,10 @@
 import { type Href, router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { getCompany } from '@/api/company';
 import { type BadgeTone, IconBadge } from '@/components/IconBadge';
 import { List } from '@/components/List';
 import { LogOut } from '@/components/LogOut';
+import { Press } from '@/components/Press';
 import { Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import { TopBar } from '@/components/TopBar';
@@ -41,12 +42,12 @@ export default function More() {
       <View style={styles.tiles}>
         {shown.map(({ href, icon, tone, item }) => (
           <View key={item.title} style={styles.place}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`${item.title}. ${item.note}`} onPress={() => router.push(href)} style={({ pressed }) => [styles.tile, pressed && { backgroundColor: colors.soft, transform: [{ scale: 0.98 }] }]}>
+            <Press accessibilityRole="button" accessibilityLabel={`${item.title}. ${item.note}`} onPress={() => router.push(href)} style={styles.tile}>
               <IconBadge icon={icon} tone={tone} />
               <Text size="small" style={styles.name}>
                 {item.title}
               </Text>
-            </Pressable>
+            </Press>
           </View>
         ))}
       </View>
@@ -59,6 +60,6 @@ export default function More() {
 const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', margin: -space.xs },
   place: { width: '33.33%', padding: space.xs },
-  tile: { ...box, flexGrow: 1, minHeight: 104, alignItems: 'center', gap: space.s, paddingVertical: 14, paddingHorizontal: space.xs },
+  tile: { ...box, flexGrow: 1, minHeight: 108, alignItems: 'center', gap: space.s, paddingVertical: 14, paddingHorizontal: space.xs },
   name: { textAlign: 'center', fontFamily: fonts.semibold },
 });

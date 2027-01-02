@@ -27,6 +27,6 @@ export function Totals({ lines }: { lines: Line[] }) {
 }
 
 const styles = StyleSheet.create({
-  box: { ...box, gap: space.xs, padding: 16, backgroundColor: colors.soft },
+  box: { ...box, gap: space.xs, padding: 16, backgroundColor: colors.card },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.m },
 });

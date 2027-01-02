@@ -8,10 +8,11 @@ import { PictureScreen } from '@/components/PictureScreen';
 import { SaveFooter } from '@/components/SaveFooter';
 import { SiteScene } from '@/components/SiteScene';
 import { Text } from '@/components/Text';
+import { openPage } from '@/contact';
 import { text } from '@/en';
 import { EnvelopeSimpleIcon, LockSimpleIcon, UserIcon } from '@/icons';
 import { openApp } from '@/openApp';
-import { colors, space } from '@/theme';
+import { colors, fonts, space } from '@/theme';
 import { useSave } from '@/useSave';
 
 const words = text.register;
@@ -52,6 +53,16 @@ export default function Register() {
       <Field icon={UserIcon} label={words.name} next={emailField} value={name} onChangeText={setName} error={tried && !name.trim() ? words.needName : undefined} autoCapitalize="words" autoComplete="name" />
       <Field icon={EnvelopeSimpleIcon} ref={emailField} label={text.login.email} next={passwordField} value={email} onChangeText={setEmail} error={tried && !isEmail(email.trim()) ? words.needEmail : undefined} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
       <Field icon={LockSimpleIcon} ref={passwordField} label={text.login.password} password value={password} onChangeText={setPassword} hint={text.newPassword.rule} error={tried && password.length < 8 ? text.newPassword.rule : undefined} autoCapitalize="none" autoComplete="new-password" onSubmitEditing={submit} />
+      <Text size="small" color={colors.muted}>
+        {words.agree}
+        <Text size="small" color={colors.primaryText} accessibilityRole="link" onPress={() => openPage('terms')} style={{ fontFamily: fonts.semibold }}>
+          {words.terms}
+        </Text>
+        {words.and}
+        <Text size="small" color={colors.primaryText} accessibilityRole="link" onPress={() => openPage('privacy')} style={{ fontFamily: fonts.semibold }}>
+          {words.privacy}
+        </Text>
+      </Text>
     </PictureScreen>
   );
 }

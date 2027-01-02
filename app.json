@@ -2,7 +2,7 @@
   "expo": {
     "name": "BuilderDocs",
     "slug": "builder-docs-mobile",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -23,6 +23,7 @@
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_CONTACTS",
         "android.permission.WRITE_CONTACTS"
       ]
     },
@@ -33,12 +34,6 @@
       "expo-router",
       "expo-font",
       "expo-secure-store",
-      [
-        "expo-contacts",
-        {
-          "contactsPermission": "BuilderDocs lets you choose a customer or supplier from your contacts. Only the one you choose is saved."
-        }
-      ],
       [
         "expo-navigation-bar",
         {

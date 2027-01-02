@@ -25,5 +25,5 @@ export function TopBar({ title, note, tab = false, right }: { title: string; not
 }
 
 const styles = StyleSheet.create({
-  bar: { minHeight: 68, flexDirection: 'row', alignItems: 'center', paddingRight: space.l, paddingVertical: space.s, backgroundColor: colors.navy },
+  bar: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingRight: space.l, paddingVertical: space.s, backgroundColor: colors.navy },
 });

@@ -7,7 +7,7 @@ import { space } from '@/theme';
 // A heading with what belongs to it, and one link on the right
 export function Section({ title, link, onLink, children }: PropsWithChildren<{ title: string; link?: string; onLink?: () => void }>) {
   return (
-    <View style={{ gap: link ? 0 : space.s }}>
+    <View style={{ gap: link ? 2 : 10 }}>
       <View style={styles.top}>
         <Text size="heading" accessibilityRole="header" style={{ flex: 1 }}>
           {title}

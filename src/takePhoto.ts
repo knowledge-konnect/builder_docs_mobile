@@ -28,11 +28,13 @@ export async function chooseLogo() {
   }
 }
 
-// The phone's own photo picker needs no permission
-export async function choosePhoto() {
+// The phone's own photo picker needs no permission. Gives up to most photos.
+export async function choosePhotos(most: number): Promise<string[]> {
   try {
-    return uriOf(await ImagePicker.launchImageLibraryAsync(options));
+    const picked = await ImagePicker.launchImageLibraryAsync({ ...options, allowsMultipleSelection: most > 1, selectionLimit: most, orderedSelection: true });
+    return (picked.assets ?? []).slice(0, most).map((one) => one.uri);
   } catch {
     showToast(text.photo.noGallery, true);
+    return [];
   }
 }

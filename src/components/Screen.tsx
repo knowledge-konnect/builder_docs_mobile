@@ -19,7 +19,7 @@ function Frame({ children, header, footer, pull, inTabs = false }: PropsWithChil
         {pull?.updating && <Updating />}
         {children}
         {footer && (
-          <SafeAreaView edges={inTabs ? [] : ['bottom']} style={{ borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
+          <SafeAreaView edges={inTabs ? [] : ['bottom']} style={{ borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.card }}>
             <View style={{ paddingHorizontal: space.l, paddingVertical: space.m }}>{footer}</View>
           </SafeAreaView>
         )}
@@ -33,7 +33,7 @@ export function Screen({ children, ...frame }: PropsWithChildren<Frame>) {
   return (
     <Frame {...frame}>
       <ScrollView refreshControl={puller(frame.pull)} keyboardShouldPersistTaps="handled">
-        <View style={{ padding: space.l, gap: space.l }}>{children}</View>
+        <View style={{ padding: space.l, gap: space.xl, paddingBottom: frame.inTabs ? 52 : space.l }}>{children}</View>
       </ScrollView>
     </Frame>
   );
@@ -47,7 +47,7 @@ export function ListScreen({ children, rows, empty, more, onEnd, ...frame }: Pro
       <FlatList
         data={rows}
         keyExtractor={(row) => row.key}
-        renderItem={({ item, index }) => <ListRow row={item} first={index === 0} last={index === rows.length - 1} />}
+        renderItem={({ item, index }) => <ListRow row={item} first={index === 0 || (!item.heading && !!rows[index - 1].heading)} last={index === rows.length - 1 || !!rows[index + 1].heading} />}
         ListHeaderComponent={children ? <View style={{ gap: space.l, paddingBottom: space.l }}>{children}</View> : undefined}
         ListEmptyComponent={more ? undefined : empty}
         ListFooterComponent={more ? <View style={{ alignItems: 'center', padding: space.l }}><Dots color={colors.primary} /></View> : undefined}

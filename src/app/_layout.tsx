@@ -7,13 +7,16 @@ import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { isStaff, me } from '@/api/account';
 import { onLoggedOut } from '@/api/client';
+import { sendWaiting } from '@/api/photos';
+import { Broken } from '@/components/Broken';
 import { Toast } from '@/components/Toast';
 import { Waiting } from '@/components/Waiting';
 import { text } from '@/en';
 import { openApp } from '@/openApp';
+import { watchForProblems } from '@/problems';
 import { loadSaved } from '@/saved';
 import { colors, maxWidth } from '@/theme';
 import { showToast } from '@/toast';
@@ -22,6 +25,8 @@ import { showToast } from '@/toast';
 const ownerPages = ['access', 'ask', 'booking/[id]', 'bookings', 'cancelled', 'customers', 'documents', 'add-expense', 'expense/[id]', 'extra', 'flats', 'hidden', 'history', 'investor/[id]', 'investor-money', 'investors', 'invite', 'invoice/[id]', 'invoices', 'new-booking', 'new-delivery', 'new-extra', 'new-flat', 'new-invoice', 'new-stage', 'new-office', 'new-order', 'new-person', 'new-project', 'new-quotation', 'office', 'office-expense/[id]', 'order/[id]', 'orders', 'pay-supplier', 'payment', 'person/[id]', 'project/[id]', 'project-investors', 'quotation/[id]', 'quotations', 'receipt/[id]', 'report', 'reports', 'settings', 'statement', 'suppliers', 'team', 'weekly'];
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+watchForProblems();
+export { Broken as ErrorBoundary };
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Inter_400Regular, Inter_600SemiBold, Inter_700Bold, Manrope_800ExtraBold });
@@ -41,6 +46,20 @@ export default function RootLayout() {
       }),
     [],
   );
+
+  // Photos taken without internet go when it is back
+  useEffect(() => {
+    if (!savedReady) return;
+    const go = () => void sendWaiting().then((many) => many > 0 && showToast(text.photo.sent(many)));
+    const first = setTimeout(go, 4000);
+    const often = setInterval(() => AppState.currentState !== 'background' && go(), 60_000);
+    const back = AppState.addEventListener('change', (state) => state === 'active' && go());
+    return () => {
+      clearTimeout(first);
+      clearInterval(often);
+      back.remove();
+    };
+  }, [savedReady]);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
